@@ -1539,7 +1539,146 @@ func add2(xPtr *int) {
 	*xPtr += 1
 }`,output:`記憶體位置:0xc000014070
 反解:Hello
-add2() a= 11`,pitfalls:["印記憶體位址用的是 `%p`，`%s` 是字串（練習檔 point.go 的註解寫成 %s，記得修正）。","`*` 出現在型別前（`*int`）是「指標型別」；出現在變數前（`*xPtr`）是「取值」。","指標的零值是 `nil`，對 nil 指標取值會讓程式 panic。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
+add2() a= 11`,pitfalls:["印記憶體位址用的是 `%p`，`%s` 是字串（練習檔 point.go 的註解寫成 %s，記得修正）。","`*` 出現在型別前（`*int`）是「指標型別」；出現在變數前（`*xPtr`）是「取值」。","指標的零值是 `nil`，對 nil 指標取值會讓程式 panic。"]},{id:`struct-literal`,title:`Struct literal 與複合值寫法`,source:`go-basics/main.go`,date:`2026-12-08`,tags:[`型別`,`struct`],summary:"建立 struct 值的幾種寫法，以及 Go 所有複合值共用的 `型別{內容}` 格式。",points:["具名式：`Vertex{X: 1, Y: 2}`；位置式：`Vertex{1, 2}`，依欄位順序對應。","沒填的欄位是零值：`Vertex{X: 1}` 得到 `{1 0}`，`Vertex{}` 得到 `{0 0}`。","`&Vertex{X: 1, Y: 2}` 建立後直接取得指標（型別 `*Vertex`），不用先建變數再取 `&`。",`**實務上一律用具名式**：之後 struct 加欄位時，位置式會編譯失敗或對錯欄位。`],sections:[{title:`型別{內容}`,items:["`[6]int{2, 3, 5, 7, 11, 13}` 中，`[6]int` 是型別，`{...}` 才是內容。","Go 的 `[]` 只用在**型別**（`[]int`）和**取值**（`s[0]`、`s[1:4]`），`{}` 負責裝內容。","struct、array、slice、map 都是同一個格式：`Vertex{...}`、`[3]int{...}`、`[]int{...}`、`map[string]int{...}`。","最外層的型別不能省略：`var s []int = {2, 3, 4}` 會編譯錯誤（syntax error: unexpected {）。",'例外：外層已寫型別時，**元素**可以省略型別，例如 `[]Order{{ID: "WO-001"}}`、`map[string]Vertex{"A": {1, 2}}`。',`多行寫法時，**最後一個元素後面也要逗號**；JS 可省略，Go 不行。`]}],code:`type Vertex struct {
+	X, Y int
+}
+
+func moveRight(p *Vertex) {
+	p.X++
+}
+
+func main() {
+	v1 := Vertex{X: 1, Y: 2}
+	v2 := Vertex{X: 1}
+	v3 := Vertex{}
+	p := &Vertex{X: 1, Y: 2}
+
+	moveRight(p)
+	moveRight(p)
+	fmt.Println(v1, v2, v3, *p)
+}`,output:`{1 2} {1 0} {0 0} {3 2}`,pitfalls:["中括號裡有數字是 array（`[3]int`），沒有數字是 slice（`[]int`），只差一個字但型別完全不同。","說明文件裡的 `[]T`、`*T`，`T` 只是「任意型別」的代稱，寫程式時要換成真正的型別。"]},{id:`array-slice`,title:`Array 與 Slice`,source:`go-basics/main.go`,date:`2026-12-08`,tags:[`型別`,`slice`],summary:`Array 長度固定、很少直接用；slice 是看著底層 array 的窗口，是實務上最常用的「陣列」。`,points:["Array：`[n]T`，長度固定，而且長度是型別的一部分（`[2]int` 和 `[3]int` 是不同型別）。只用在數量天生固定的資料，例如 RGB。","Slice：`[]T`，長度可變，最接近 JS 的 array。**不確定時就用 slice**。","`s[low:high]`：包含 low、不包含 high，規則同 JS 的 `slice(1, 4)`。","省略 low 預設是 `0`，省略 high 預設是長度：`s[:10]` 取前 10 筆、`s[1:]` 跳過第一筆。","`len(s)` 是元素個數，等於 JS 的 `.length`。"],sections:[{title:`Slice 不複製資料`,items:["Slice 只是窗口：`b := names[1:3]` **不會複製**，改 `b[0]` 就是改 `names[1]`，看著同一段的其他 slice 也會變。這點和 JS 的 `slice()` 不同。",`Slice 傳進函式時，複製的是窗口，兩個窗口看同一個底層 array，所以函式內**改元素**外面看得到，不需要指標。`,"但在函式內 `append` **加元素**，外面看不到，要把結果回傳。","Struct 傳進函式是完整複製，要修改仍然需要指標 `*T`。"]},{title:`cap 容量`,items:["`cap(s)`：從窗口起點到底層 array 結尾的格數（包含看得到的部分）。","只有移動起點（改 low，例如 `s[2:]`）cap 才會變小；`s[:1]` 只改終點，cap 不變。","cap 不是拿來主動操作的，主要影響 `append` 是否需要擴充。確切數字由 Go 決定，**不要依賴**。"]}],code:`func main() {
+	names := [4]string{"John", "Paul", "George", "Ringo"}
+
+	a := names[0:2]
+	b := names[1:3]
+	b[0] = "XXX" // 改到的是 names[1]
+	fmt.Println(a, b)
+	fmt.Println(names)
+
+	s := []int{2, 3, 5, 7, 11, 13}
+	fmt.Println(s[1:4], s[:2], s[4:], len(s))
+}`,output:`[John XXX] [XXX George]
+[John XXX George Ringo]
+[3 5 7] [2 3] [11 13] 6`,pitfalls:["`list[:10]` 超過 cap 會 panic，不像 JS 的 `slice(0, 10)` 會默默回傳現有筆數；先用 `len()` 檢查再切。","不要把 Go 的 `[low:high]` 當成 JS 的 `slice()`，以為改了不會影響原本的資料。"]},{id:`slice-nil-make-append`,title:`nil slice、make 與 append`,source:`go-basics/main.go`,date:`2026-12-08`,tags:[`slice`,`零值`],summary:`slice 的零值是 nil；用 append 加元素、用 make 預留空間。回傳給前端時要注意 JSON 的 null。`,points:["`var s []int` 不給值 → 零值 `nil`，len、cap 都是 0，還沒有底層 array。","`s := []int{}` 是**自己建立的空 slice**，不是零值，`s == nil` 為 `false`。","nil slice 可以安全使用：`len()` 回傳 0、可以 `append`、可以 range。判斷有沒有資料統一用 `len(s) == 0`。","`s = append(s, 1)`：加到後面並**回傳新的 slice，一定要接回來**；可一次加多個：`append(s, 2, 3, 4)`。","`make([]T, len, cap)`：`make([]int, 5)` 是 5 格零值；`make([]int, 0, 5)` 是 0 格但預留 5 格。"],sections:[{title:`nil 與空 slice 轉 JSON`,items:["nil slice 轉 JSON 是 `null`，空 slice 是 `[]`；但 `fmt.Println` 兩者都印 `[]`，**光看印出來分不出來**。","用 `var result []T` 再 append，查無資料時迴圈一次都沒跑，回傳 nil → 前端 `res.data.map()` 報錯。","要回傳給前端的 slice 用 `[]T{}` 或 `make` 建立；實務上依團隊既有做法為準。"]},{title:`append 擴充與預留空間`,items:[`空間不夠時 append 會「搬家」：建更大的 array → 複製舊資料 → 舊空間交給 Go 自動回收。cap 大約翻倍成長。`,`實測 1000 筆只搬家約 10 次，一般業務資料量感受不到差異。`,"知道筆數時寫 `make([]T, 0, n)`：成本低、能表達「結果有 n 筆」的意圖，資料量很大時才有明顯效益。","`make([]T, 0, n)` 搭配 `append`；`make([]T, n)` 搭配 `s[i] = ...`。用錯會在前面多出 n 個零值。"]}],code:`// 從工單中找出 pending 的工單編號
+func findPending(ids []string, statuses []string) []string {
+	result := []string{} // 若寫 var result []string，查無資料時 JSON 會是 null
+
+	for i := 0; i < len(ids); i++ {
+		if statuses[i] == "pending" {
+			result = append(result, ids[i])
+		}
+	}
+	return result
+}
+
+func main() {
+	var a []int
+	b := []int{}
+	fmt.Println(a == nil, b == nil, len(a), len(b))
+
+	ids := []string{"WO-001", "WO-002"}
+	fmt.Println(findPending(ids, []string{"pending", "done"}))
+	fmt.Println(findPending(ids, []string{"done", "done"}))
+
+	pre := make([]string, 0, 10)
+	fmt.Println(len(pre), cap(pre))
+}`,output:`true false 0 0
+[WO-001]
+[]
+0 10`,pitfalls:["寫 `append(s, 1)` 沒有用 `s =` 接回來，編譯器會報錯，結果也會被丟掉。","`make([]string, 3)` 之後再 append，結果是 `[   WO-001]`，前面多了 3 個空字串。","`:=` 和 `var ... =` 結果相同；決定是 nil 還是空 slice 的是**右邊有沒有給值**，不是用哪種宣告。"]},{id:`range`,title:`range 與二維 slice`,source:`go-basics/main.go`,date:`2026-12-08`,tags:[`迴圈`,`slice`],summary:`用 range 走訪 slice；注意拿到的值是複本。二維 slice 每一列都要自己建立。`,points:["`for i, v := range s`：每一圈給索引和**元素的複本**。順序和 JS 的 `forEach((v, i))` 相反。","`for _, v := range s` 只要值；`for i := range s` 只要索引。","`_` 用來丟掉不需要的值，因為 Go 宣告了卻沒用的變數會編譯失敗。","**讀資料用 `v`，改資料用 `s[i]`**。只讀時寫 `for _, v`，讀程式的人一看就知道這裡不會修改。"],sections:[{title:`v 是複本（和 JS 直覺相反）`,items:['`o.Status = "done"` 只改到複本，原本的 slice 不變；要寫 `orders[i].Status = "done"`。',"JS 陣列裡的物件是參考，`forEach` 改屬性會改到原陣列；Go 的 struct 是值，行為像 JS 的數字（會被複製）。","類似 Vue 3 解構 `reactive` 後失去響應性：拿到的是當下值的複本，和源頭斷了關係。"]},{title:`二維 slice`,items:["`[][]string`：外層是 slice，每個元素是 `[]string`。取值 `board[列][欄]`，先列後欄，就像 `<tr>` 裡面包 `<td>`。","`make([][]uint8, dy)` 只建了外層，每一列還是 nil，**每一列都要自己再 make**。",`實務上二維多見於 CSV / Excel 匯入、交叉報表；超過二維建議改用 struct，用欄位名稱取代數字索引。`,"`uint8` 是 0～255 的整數（`byte` 是它的別名），超過 255 會繞回 0。一般整數用 `int` 就好。"]}],code:`type Order struct {
+	ID     string
+	Status string
+	Qty    int
+}
+
+func main() {
+	orders := []Order{
+		{ID: "WO-001", Status: "pending", Qty: 10},
+		{ID: "WO-002", Status: "done", Qty: 5},
+		{ID: "WO-003", Status: "pending", Qty: 20},
+	}
+	markDone(orders, "WO-003")
+	fmt.Println(orders)
+	fmt.Println(totalQty(orders))
+	fmt.Println(Pic(4, 3))
+}
+
+func markDone(orders []Order, id string) {
+	for i, o := range orders {
+		if o.ID == id { // 讀：用 o
+			orders[i].Status = "done" // 改：用 orders[i]
+			return                    // 找到就結束
+		}
+	}
+}
+
+func totalQty(orders []Order) int {
+	sum := 0
+	for _, o := range orders {
+		sum += o.Qty
+	}
+	return sum
+}
+
+// moretypes/18 練習：dy 列 × dx 欄
+func Pic(dx, dy int) [][]uint8 {
+	result := make([][]uint8, dy) // 只建了外層，每一列還是 nil
+	for y := range result {
+		result[y] = make([]uint8, dx)
+		for x := range result[y] {
+			result[y][x] = uint8(x + y)
+		}
+	}
+	return result
+}`,output:`[{WO-001 pending 10} {WO-002 done 5} {WO-003 done 20}]
+35
+[[0 1 2 3] [1 2 3 4] [2 3 4 5]]`,pitfalls:["`return` 要放在 `if` 裡面；放在外面，第一圈就結束函式。","`markDone` 傳入不存在的 ID 會默默不做事；實務上呼叫端需要知道結果，之後會用 `error` 處理。",`同一份查詢結果要用多次時，先存進變數，不要重複呼叫同一個查詢函式。`]},{id:`map`,title:`Map`,source:`go-basics/main.go`,date:`2026-12-08`,tags:[`型別`,`map`],summary:`用 key 找 value 的查詢表，類似 JS 拿物件當查詢表的用法；用之前一定要先建立。`,points:["`map[K]V`：key 型別是 K、值型別是 V，例如 `map[string]int`。同一張 map 的 key 和值型別都固定。",'建立：`make(map[string]int)` 或 literal `map[string]int{"M-100": 500}`。',"新增 / 修改：`m[k] = v`；讀取：`m[k]`；刪除：`delete(m, k)`，刪除不存在的 key 不會出錯。","讀不存在的 key 會得到**值型別的零值**，所以計數可以直接寫 `count[k]++`（JS 要寫 `(count[k] || 0) + 1`）。","`v, ok := m[k]`：`ok` 為 `false` 表示 key 不存在，用來分辨「值剛好是 0」和「根本沒有這個 key」。"],sections:[{title:`nil map`,items:["`var m map[string]int` 是 nil map：可以讀、可以 `len`，但**寫入會 panic**（assignment to entry in nil map）。",`和 nil slice 不同：nil slice 可以 append，因為 append 會回傳新的 slice；map 寫入是直接放進現有的 map，沒建立就沒地方放。`,"nil map 轉 JSON 是 `null`，空 map 是 `{}`；印出來都是 `map[]`，要用 `m == nil` 才分得出來。","原則：slice 和 map 用之前都先建立（`[]T{}`、`map[K]V{}` 或 `make`）。"]},{title:`key 與實務用途`,items:["key 常用 `string`、`int`；slice 不能當 key（無法用 `==` 比較）。JS 物件的 key 一律轉成字串，Go 的 int key 就是 int。","用 ID 查資料：把 slice 轉成 `map[string]Order`，不用每次跑迴圈比對。",`內容固定的對照表用 literal，例如狀態代碼 → 中文標籤。`,"零值有意義時（庫存 0、金額 0）要用 `ok` 判斷；寫 API 時「庫存 0」和「查無此料號（404）」是不同結果。","`fmt.Println` 印 map 時會依 key 排序。"]}],code:`package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// moretypes/23 練習：計算每個字出現幾次
+func WordCount(s string) map[string]int {
+	words := strings.Fields(s) // 依空白切成 []string
+	result := make(map[string]int)
+	for _, w := range words {
+		result[w]++ // 不存在的 key 讀出零值 0
+	}
+	return result
+}
+
+func main() {
+	fmt.Println(WordCount("I am learning Go Go"))
+	fmt.Println(WordCount(""))
+
+	stock := map[string]int{
+		"M-100": 500,
+		"M-200": 0,
+	}
+	qty, ok := stock["M-200"]
+	fmt.Println(qty, ok)
+	qty, ok = stock["M-999"]
+	fmt.Println(qty, ok)
+
+	delete(stock, "M-100")
+	fmt.Println(stock, len(stock))
+}`,output:`map[Go:2 I:1 am:1 learning:1]
+map[]
+0 true
+0 false
+map[M-200:0] 1`,pitfalls:["`strings.Fields` 只依空白切開，標點符號會黏在字上（例如 `student.`）。",`只測空字串抓不到 nil map 的 bug（迴圈沒跑就不會寫入），一般情況和邊界情況都要測。`,'map 的值是 struct 時，literal 可以省略型別：`map[string]Vertex{"A": {1, 2}}`。']}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
 t = (1, 2, 3)
 print('Tuple:', t)
 
