@@ -678,6 +678,300 @@ func main() {
         "map 的值是 struct 時，literal 可以省略型別：`map[string]Vertex{\"A\": {1, 2}}`。",
       ],
     },
+    {
+      id: "slice-vs-map",
+      title: "Slice 與 Map 的選擇",
+      source: "go-basics/main.go",
+      date: "2026-12-11",
+      tags: ["slice", "map"],
+      summary: "slice 用「位置」找資料，map 用「名字（key）」找資料；依在不在意順序、要不要用 ID 查來選擇。",
+      points: [
+        "「差別在有沒有 key」不夠精確：slice 的 index 也像 key，但只能是 `0` 到 `len-1` 的整數；map 的 key 可以是 `string`、`int` 等型別。",
+        "slice ≈ JS 的 Array；map ≈ JS 拿物件當查詢表的用法。",
+        "slice **有順序**；map **沒有順序**，`for range` 每次跑出來的順序都可能不同，不要依賴。JS 物件大致會保留插入順序，Go map 不會。",
+        "存取不存在的位置：`s[99]` 會 panic；`m[\"T-999\"]` 回傳零值，不會出錯。",
+        "map **不能切**：`m[1:3]` 編譯錯誤（cannot slice）。map 沒有「第幾個」的概念；JS 物件也沒有 `.slice()`。",
+      ],
+      sections: [
+        {
+          title: "怎麼選",
+          items: [
+            "在意順序、要照順序跑一遍 → slice，例如列出低庫存的輪胎。",
+            "用名字或 ID 快速找到資料、分類統計 → map，例如依尺寸加總庫存。",
+            "用 Code 找一筆資料：slice 要跑迴圈逐筆比對，map 用 `m[code]` 直接拿。",
+            "真的要「取 map 其中幾筆」：先把 key 收進 slice 再切，但取到哪幾筆不固定；要固定順序得先排序。",
+          ],
+        },
+        {
+          title: "建立 map：make 或 literal",
+          items: [
+            "`make(map[string]int)` 和 `map[string]int{}` 結果相同，都是可以直接寫入的空 map。",
+            "一開始是空的、之後再塞資料 → 習慣用 `make`；建立時就知道初始值 → 用 literal。",
+            "`make(map[string]int, 1000)` 可以給預估容量，資料量很大才有感。",
+            "兩種都可以時，**同一份檔案統一寫法**比選哪一種重要。",
+          ],
+        },
+      ],
+      code: `func main() {
+	codes := []string{"T-001", "T-002", "T-003"}
+	fmt.Println(codes[1])   // 用位置找
+	fmt.Println(codes[0:2]) // slice 可以切
+
+	stock := map[string]int{"T-001": 3, "T-002": 12}
+	fmt.Println(stock["T-002"]) // 用 key 找
+	fmt.Println(stock["T-999"]) // 不存在 → 零值
+	// stock[0:1]               // 編譯錯誤：cannot slice
+
+	// 要切 map，先把 key 收進 slice（順序不固定）
+	keys := []string{}
+	for k := range stock {
+		keys = append(keys, k)
+	}
+	fmt.Println(len(keys[0:1]))
+}`,
+      output: "T-002\n[T-001 T-002]\n12\n0\n1",
+      pitfalls: [
+        "`fmt.Println` 印 map 會依 key 排序，但那只是印出時的處理；`for range` 的順序仍然是隨機的。",
+        "只宣告沒建立的 nil map 寫入會 panic；nil slice 卻可以直接 `append`，兩者不同。",
+      ],
+    },
+    {
+      id: "func-values",
+      title: "Function values：函式也是值",
+      source: "go-basics/main.go",
+      date: "2026-12-11",
+      tags: ["函式"],
+      summary: "函式可以存進變數、當參數傳遞，概念等同 JS 的 callback；Go 會在編譯時檢查函式的型別。",
+      points: [
+        "函式和 `int`、`string` 一樣是值：可以存進變數、當參數傳、當回傳值（closure 會用到）。",
+        "函式型別：`func(Tire) bool` 代表「收一個 `Tire`、回傳 `bool`」的函式；傳進去的函式參數和回傳都要完全符合，否則編譯失敗。",
+        "傳函式本身寫 `is17`，**不是 `is17()`**；加括號是馬上執行。",
+        "沒有名字、直接寫在呼叫處的叫匿名函式：`func(t Tire) bool { return t.Size == \"17吋\" }`，等於 JS 的 `t => t.size === \"17吋\"`。",
+        "Go 的 slice 沒有內建 `.filter`，常自己寫一個篩選函式，把「條件」用參數傳進去。",
+      ],
+      sections: [
+        {
+          title: "判斷需要額外參數時",
+          items: [
+            "`isLow(t Tire, threshold int)` 的型別是 `func(Tire, int) bool`，不能直接傳給要求 `func(Tire) bool` 的參數。",
+            "在呼叫處包一層匿名函式當**轉接頭**：`func(t Tire) bool { return isLow(t, 5) }`，把額外參數補上去。",
+            "JS 一樣的思路：`tires.filter(t => isLow(t, 5))`。",
+            "匿名函式可以讀到外面的變數（例如 `threshold`），這就是 closure 的開頭。",
+          ],
+        },
+      ],
+      code: `// 篩選流程只寫一次，條件由呼叫端傳入
+func filterTires(tires []Tire, match func(Tire) bool) []Tire {
+	result := []Tire{}
+	for _, t := range tires {
+		if match(t) {
+			result = append(result, t)
+		}
+	}
+	return result
+}
+
+func is17(t Tire) bool {
+	return t.Size == "17吋"
+}
+
+func isLow(t Tire, threshold int) bool {
+	return t.Stock < threshold
+}
+
+func main() {
+	tires := []Tire{
+		{Code: "T-001", Size: "15吋", Stock: 3},
+		{Code: "T-002", Size: "17吋", Stock: 12},
+		{Code: "T-005", Size: "17吋", Stock: 4},
+	}
+
+	// 傳函式本身：is17，不是 is17()
+	fmt.Println(filterTires(tires, is17))
+
+	// 需要額外參數時，包一層匿名函式當轉接頭
+	threshold := 5
+	fmt.Println(filterTires(tires, func(t Tire) bool {
+		return isLow(t, threshold)
+	}))
+}`,
+      output: "[{T-002 17吋 12} {T-005 17吋 4}]\n[{T-001 15吋 3} {T-005 17吋 4}]",
+      pitfalls: [
+        "Tour 範例的 `compute(hypot)` 固定拿 `3, 4` 計算，只是語法示範，實務不會這樣寫。",
+        "只有一種條件時，直接寫 `lowStock(tires, 5)` 比 `filterTires` + 判斷函式簡單；什麼時候值得抽出來，見「何時抽出共用函式」。",
+      ],
+    },
+    {
+      id: "closures",
+      title: "Function closures",
+      source: "go-basics/main.go",
+      date: "2026-12-14",
+      tags: ["函式", "closure"],
+      summary: "closure 是會記住外面變數的函式，可以在多次呼叫之間保留狀態；行為和 JS 的 closure 一樣。",
+      points: [
+        "外層函式執行完，被回傳函式用到的變數**不會消失**，會跟著那個函式一起留下來。",
+        "`func adder() func(int) int`：`adder` 不收參數，回傳一個「收 `int`、回傳 `int`」的函式。",
+        "**每呼叫一次外層函式，就產生一份新的、獨立的變數**：`pos, neg := adder(), adder()` 各有自己的 `sum`，互不影響。",
+        "`fibonacci()` 回傳的是函式，要先 `f := fibonacci()` 存起來，之後重複呼叫 `f()` 才會用到同一份狀態。",
+      ],
+      sections: [
+        {
+          title: "結構：只做一次 vs 每次呼叫",
+          items: [
+            "只做一次的（建立狀態）放在**外層函式**，例如 `idx := 0`。",
+            "每次呼叫要做的事放在**匿名函式**裡。",
+            "要回傳「更新前」的值時：先存起來 → 更新狀態 → 回傳存起來的值。`return` 之後的程式不會執行。",
+            "`a, b = b, a+b`：右邊先全部算完再一起指定，同 JS 的 `[a, b] = [b, a + b]`。",
+          ],
+        },
+        {
+          title: "實務用途與替代寫法",
+          items: [
+            "**記住設定**（最常見）：`stockBelow(5)` 回傳一個記住門檻的判斷函式，可以直接當參數傳出去。",
+            "需要**好幾組獨立狀態**：兩條產線各自 `newShift()`，進度互不影響；用 package 層級變數只有一份，會互相干擾。",
+            "只是依序印一次，用迴圈的 `i` 就夠了：`shifts[i%len(shifts)]`，不需要 closure。",
+            "需要記住狀態又要有多組實例時，Go 實務上更常用 **struct + method**（Methods and interfaces 章節）。",
+            "`(idx + 1) % len(shifts)` 是「輪流、到底回到第一個」的常見寫法，看到時知道意思就好，`if/else` 比較好讀。",
+          ],
+        },
+      ],
+      code: `// 輪班：每呼叫一次回傳下一個班別
+func newShift() func() string {
+	shifts := []string{"早班", "中班", "晚班"} // 外層：只做一次
+	idx := 0
+	return func() string {
+		shift := shifts[idx] // 先存起來
+		if idx < len(shifts)-1 {
+			idx++
+		} else {
+			idx = 0
+		}
+		return shift
+	}
+}
+
+// 記住設定：回傳「庫存低於 threshold」的判斷函式
+func stockBelow(threshold int) func(int) bool {
+	return func(stock int) bool {
+		return stock < threshold
+	}
+}
+
+// moretypes/26 練習
+func fibonacci() func() int {
+	a, b := 0, 1
+	return func() int {
+		current := a
+		a, b = b, a+b
+		return current
+	}
+}
+
+func main() {
+	lineA := newShift()
+	lineB := newShift()
+	fmt.Println(lineA(), lineA(), lineB()) // 各自記住自己的進度
+
+	below5 := stockBelow(5)
+	fmt.Println(below5(3), below5(12))
+
+	f := fibonacci()
+	nums := []int{}
+	for i := 0; i < 10; i++ {
+		nums = append(nums, f())
+	}
+	fmt.Println(nums)
+	fmt.Println(fibonacci()()) // 每次都建立新的狀態 → 永遠是 0
+}`,
+      output: "早班 中班 早班\ntrue false\n[0 1 1 2 3 5 8 13 21 34]\n0",
+      pitfalls: [
+        "`fmt.Println(fibonacci())` 印出的是函式的記憶體位址（如 `0x47b2a0`），不是數字。",
+        "迴圈裡寫 `fibonacci()()` 每一圈都會建立新的狀態，永遠拿到第一個值。",
+        "先 `return a` 再寫更新，更新永遠不會執行，每次都回傳同一個值。",
+        "把狀態宣告在函式外（`var shifts = ...`）語法正確，但整個 package 都能改；只有 closure 用到就放進外層函式。",
+        "Fibonacci 練習的重點和數學無關，概念和輪班練習完全相同；卡在數學可以跳過。",
+      ],
+    },
+    {
+      id: "extract-common",
+      title: "何時抽出共用函式（庫存查詢三輪練習）",
+      source: "go-basics/main.go",
+      date: "2026-12-14",
+      tags: ["函式", "設計"],
+      summary: "用「主管陸續提需求」的庫存查詢，比較每個需求各寫一個函式和抽出共用篩選函式的差異與代價。",
+      points: [
+        "值得抽出來的時機：**好幾個地方有「一定要一起改」的共同部分**。同樣的結構重複到第三次，再考慮抽出。",
+        "抽出來不會讓各查詢的條件消失：條件就是需求本身，省掉的是重複的迴圈、`append` 和共同規則。每個查詢只寫「跟別人不一樣的地方」。",
+        "只有一個需求時，`lowStock(tires, 5)` 最好；`filterTires` + `isLow` 反而更複雜，門檻還被寫死。",
+        "條件複雜、有業務意義、又在多處使用，才值得取名字，例如 `needsRestock(t)`；只用一次的短條件直接寫在呼叫處。",
+      ],
+      sections: [
+        {
+          title: "三輪練習的過程",
+          items: [
+            "第一輪：每個需求各寫一個函式（17 吋、庫存超過 10、15 吋且庫存少於 5），每個函式真正不同的只有 `if` 那一行。",
+            "第二輪：新增 `Discontinued` 欄位，規定「停產品不得出現在任何查詢」→ 要改 4 個地方，而且之前寫的 `filterTires` 被漏改了。",
+            "第三輪：共同規則放進篩選函式，再新增「負數庫存是資料錯誤，一律排除」→ 只改 1 個地方，所有查詢自動套用。",
+            "漏改不會有編譯錯誤，程式照樣跑，只是結果錯誤，是最難發現的 bug。",
+          ],
+        },
+        {
+          title: "抽出來的代價",
+          items: [
+            "**規則被藏起來**：只看呼叫處 `t.Size == \"18吋\"`，看不出停產品和負數庫存已被排除，要點進共用函式才知道。",
+            "**例外需求會卡住**：「列出所有停產品」時，共用函式先把停產品濾掉了，只能另寫函式或加參數控制。",
+            "**名稱要誠實**：函式含有公司規則時，`filterActiveTires` 比 `filterTires` 更能讓人知道有額外規則。",
+            "legacy 專案常見兩種狀況：同樣條件散在十幾個地方，或共用函式裡塞滿處理例外的 `if`。兩者都是這個取捨沒處理好的結果。",
+          ],
+        },
+      ],
+      code: `type Tire struct {
+	Code         string
+	Size         string
+	Stock        int
+	Discontinued bool // 是否停產
+}
+
+// 共同規則只寫一次：排除停產品與負數庫存（資料錯誤）
+func filterActiveTires(tires []Tire, match func(Tire) bool) []Tire {
+	result := []Tire{}
+	for _, t := range tires {
+		if !t.Discontinued && t.Stock >= 0 && match(t) {
+			result = append(result, t)
+		}
+	}
+	return result
+}
+
+func main() {
+	tires := []Tire{
+		{Code: "T-001", Size: "15吋", Stock: 3},
+		{Code: "T-002", Size: "17吋", Stock: 12, Discontinued: true},
+		{Code: "T-005", Size: "17吋", Stock: 4},
+		{Code: "T-006", Size: "15吋", Stock: 0, Discontinued: true},
+		{Code: "T-007", Size: "18吋", Stock: 15},
+		{Code: "T-008", Size: "18吋", Stock: -2},
+	}
+
+	// 每個查詢只寫自己特有的條件
+	fmt.Println(filterActiveTires(tires, func(t Tire) bool {
+		return t.Size == "17吋"
+	}))
+	fmt.Println(filterActiveTires(tires, func(t Tire) bool {
+		return t.Size == "15吋" && t.Stock < 5
+	}))
+	fmt.Println(filterActiveTires(tires, func(t Tire) bool {
+		return t.Size == "18吋"
+	}))
+}`,
+      output: "[{T-005 17吋 4 false}]\n[{T-001 15吋 3 false}]\n[{T-007 18吋 15 false}]",
+      pitfalls: [
+        "沒用到的**變數和 import** 會編譯失敗，但沒用到的**函式**不會；改寫後留下的舊函式容易被誤用（練習中留下的 `SizeOver18` 就沒有排除負數庫存）。",
+        "struct 新增欄位時，具名式 literal 沒寫的欄位是零值（`Discontinued` 為 `false`），既有資料不用改。",
+        "函式名稱開頭大寫是 exported，只在自己 package 用的函式用小寫開頭（例如 `StockOver10` → `stockOver10`）。",
+        "函式名稱要和行為一致：判斷「等於 17 吋」的函式取名 `sizeOver17` 會讓人誤會。",
+      ],
+    },
   ],
   reference: {
     title: "fmt 格式化速查",
