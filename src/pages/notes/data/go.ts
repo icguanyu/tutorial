@@ -972,6 +972,111 @@ func main() {
         "函式名稱要和行為一致：判斷「等於 17 吋」的函式取名 `sizeOver17` 會讓人誤會。",
       ],
     },
+    {
+      id: "methods",
+      title: "Method 與 pointer receiver",
+      source: "go-basics/main.go",
+      date: "2026-12-15",
+      tags: ["函式", "指標", "struct"],
+      summary: "method 是綁在型別上的函式；要修改 struct 的資料，receiver 要用 `*`。對應 Go Tour methods/1–8。",
+      points: [
+        "`func (t Tire) IsAvailable() bool`：`(t Tire)` 是 receiver，可以把它想成「移到函式名稱前面的第一個參數」。",
+        "**method 要修改資料，receiver 就要用 `*Tire`**。用 `Tire` 拿到的是複製品，改完就丟掉了。",
+        "receiver 寫錯**不會有編譯錯誤**，程式照樣跑，只是資料沒改到。",
+        "用 `.` 呼叫 method 時，`&` 和 `*` 都不用自己寫：`tire.Restock(10)` 會自動轉成 `(&tire).Restock(10)`，`p.IsAvailable()` 也會自動轉成 `(*p).IsAvailable()`。",
+        "一般 function **不會自動轉換**：參數是 `*Tire` 就一定要傳 `&tire`，少了 `&` 會編譯錯誤。",
+      ],
+      sections: [
+        {
+          title: "method 與 function 對照",
+          items: [
+            "定義：`func (t *Tire) Restock(qty int)` vs `func Restock(t *Tire, qty int)`。",
+            "呼叫：`tire.Restock(10)` vs `Restock(&tire, 10)`。",
+            "跟單一型別本身相關的操作（`IsAvailable`）通常寫成 method；處理一整批資料的（`filterTires`）寫成 function 比較自然。",
+          ],
+        },
+        {
+          title: "怎麼選 Tire 還是 *Tire（methods/8）",
+          items: [
+            "有任何一個 method 要修改資料 → **全部用 `*`**，同一個型別不要混用。",
+            "struct 很大，或代表共用的東西（例如持有資料庫連線的 `OrderService`）→ 全部用 `*`。",
+            "struct 很小、只是單純的值 → 可以全部用非指標。拿不定主意時，用 `*` 通常不會錯。",
+            "實務上用 method 改欄位的情境不多，資料異動大多直接寫 SQL `UPDATE`；`*` receiver 最常見於 Service / Handler。",
+          ],
+        },
+        {
+          title: "& 與 * 對照",
+          items: [
+            "`&tire`：取得輪胎的地址，`Tire` → `*Tire`。",
+            "`*p`：從地址取回輪胎本體，`*Tire` → `Tire`。",
+            "`p := &tire` 之後，`p` 和 `&tire` 指向同一顆輪胎；特地存成 `p` 多半只是教學範例拆開寫。",
+          ],
+        },
+      ],
+      code: `type Tire struct {
+	Code         string
+	Stock        int
+	Discontinued bool
+}
+
+// 只讀取：判斷是否可販售
+func (t *Tire) IsAvailable() bool {
+	return t.Stock > 0 && !t.Discontinued
+}
+
+// 會修改資料：一定要用 *Tire
+func (t *Tire) Restock(qty int) {
+	t.Stock += qty
+}
+
+func (t *Tire) Discontinue() {
+	t.Discontinued = true
+}
+
+// 錯誤示範：receiver 是複製品，改了也沒用（實務上也不要混用 Tire / *Tire）
+func (t Tire) DiscontinueWrong() {
+	t.Discontinued = true
+}
+
+// function 版本：呼叫時要自己寫 &
+func DiscontinueTire(t *Tire) {
+	t.Discontinued = true
+}
+
+func main() {
+	tire := Tire{Code: "T-004", Stock: 1}
+
+	tire.Restock(10) // Go 自動轉成 (&tire).Restock(10)
+	fmt.Println(tire.Stock)
+
+	tire.DiscontinueWrong()
+	fmt.Println(tire.IsAvailable()) // 還是 true，沒改到
+
+	tire.Discontinue()
+	fmt.Println(tire.IsAvailable())
+
+	other := Tire{Code: "T-007", Stock: 15}
+	DiscontinueTire(&other) // 少了 & 會編譯錯誤
+	fmt.Println(other.Discontinued)
+
+	// range 的 v 是複本：要修改 slice 內的資料要用索引
+	tires := []Tire{{Code: "T-001", Stock: 3}, {Code: "T-002", Stock: 5}}
+	for _, v := range tires {
+		v.Restock(100) // 改到的是複本 v
+	}
+	for i := range tires {
+		tires[i].Restock(1) // 改到 slice 裡的本體
+	}
+	fmt.Println(tires)
+}`,
+      output: "11\ntrue\nfalse\ntrue\n[{T-001 4 false} {T-002 6 false}]",
+      pitfalls: [
+        "`func (t Tire) Discontinue()` 能編譯、能執行，但 `Discontinued` 永遠不會變成 `true`。",
+        "`DiscontinueTire(tire)` 編譯錯誤：`cannot use tire (variable of struct type Tire) as *Tire value`，意思是「要的是地址，給的是本體」，加上 `&` 即可。",
+        "`&tire.Restock(5)` 編譯錯誤：`.` 優先於 `&`，會被解讀成 `&(tire.Restock(5))`；要寫 `(&tire).Restock(5)`，但直接 `tire.Restock(5)` 就好。",
+        "`for _, v := range tires` 裡呼叫 `v.Restock()` 可以編譯（Go 自動取 `&v`），但改到的是複本 `v`，不是 `tires[i]`。能不能呼叫，和會不會改到本體是兩回事。",
+      ],
+    },
   ],
   reference: {
     title: "fmt 格式化速查",
