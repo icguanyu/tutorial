@@ -1882,7 +1882,93 @@ func main() {
 true
 false
 true
-[{T-001 4 false} {T-002 6 false}]`,pitfalls:["`func (t Tire) Discontinue()` 能編譯、能執行，但 `Discontinued` 永遠不會變成 `true`。","`DiscontinueTire(tire)` 編譯錯誤：`cannot use tire (variable of struct type Tire) as *Tire value`，意思是「要的是地址，給的是本體」，加上 `&` 即可。","`&tire.Restock(5)` 編譯錯誤：`.` 優先於 `&`，會被解讀成 `&(tire.Restock(5))`；要寫 `(&tire).Restock(5)`，但直接 `tire.Restock(5)` 就好。","`for _, v := range tires` 裡呼叫 `v.Restock()` 可以編譯（Go 自動取 `&v`），但改到的是複本 `v`，不是 `tires[i]`。能不能呼叫，和會不會改到本體是兩回事。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
+[{T-001 4 false} {T-002 6 false}]`,pitfalls:["`func (t Tire) Discontinue()` 能編譯、能執行，但 `Discontinued` 永遠不會變成 `true`。","`DiscontinueTire(tire)` 編譯錯誤：`cannot use tire (variable of struct type Tire) as *Tire value`，意思是「要的是地址，給的是本體」，加上 `&` 即可。","`&tire.Restock(5)` 編譯錯誤：`.` 優先於 `&`，會被解讀成 `&(tire.Restock(5))`；要寫 `(&tire).Restock(5)`，但直接 `tire.Restock(5)` 就好。","`for _, v := range tires` 裡呼叫 `v.Restock()` 可以編譯（Go 自動取 `&v`），但改到的是複本 `v`，不是 `tires[i]`。能不能呼叫，和會不會改到本體是兩回事。"]},{id:`interfaces`,title:`Interface：只認 method 的型別`,source:`go-basics/methods/main.go`,date:`2026-12-15`,tags:[`interface`,`struct`,`指標`],summary:`interface 是一份「要有哪些 method」的清單；有這些 method 的型別就自動符合，可以當成這個 interface 來用。對應 Go Tour methods/9–10。`,points:["interface 像使用端門口的檢查：`Sellable` 只檢查**有沒有 `IsAvailable() bool`**，有就放行，沒有就編譯錯誤。",`**struct 描述「有什麼資料」（欄位），interface 描述「會做什麼」（method）**。interface 不能放欄位。`,`不用宣告「我要符合哪個 interface」，method 對上就自動符合（implicitly）。一個型別可以同時符合好幾個 interface。`,"method 的**名稱、參數、回傳型別**都要完全一致：`IsTireAvailable()`、`IsAvailable() string` 都對不上。","因為 interface 也是型別，`[]Product` 可以放輪胎、內胎、輪框：每個元素的型別都是 `Product`。"],sections:[{title:`要不要加 &`,items:["method 寫在 `*Tire` 上 → 只有 `*Tire` 符合，放進 interface 要寫 `&tire` 或 `&Tire{...}`。","method 寫在 `Tire` 上 → `Tire` 和 `*Tire` 都符合，加不加 `&` 都可以。","用 `.` 直接呼叫 method 時 Go 會自動補 `&`；放進 interface 時**不會**自動補。","同一個型別的 method 統一用 `*` 是慣例，看的是型別**所有**的 method（包含不在 interface 裡的 `Restock`）。混用可以編譯、結果也正確，只是容易搞混。"]},{title:`使用端只能用清單上的 method`,items:["每個型別的 method 各自用自己的欄位：`Tube` 沒有 `Discontinued` 也沒關係，它的 `IsAvailable()` 只看 `Stock`。","拿到 interface 後只能呼叫清單上的 method：`p.Stock`、`p.Size` 都是編譯錯誤，就算每個型別都有 `Stock` 也一樣。","所以要顯示的內容由各型別的 `Label()` 自己組，使用端只呼叫 `p.Label()`。"]},{title:`實務：通常是符合別人寫好的 interface`,items:["`fmt` 定義了 `Stringer`（`String() string`），`fmt.Println` 內部會檢查值有沒有 `String()`，有就用它來印。","分工：`fmt` 寫好 interface 和檢查，你只要幫型別寫 `String()`，不用改 `fmt.Println`。","`tire.String()` 只是回傳字串，要印出來還是要交給 `fmt.Println`。","查詢方式：pkg.go.dev（例如 `pkg.go.dev/fmt#Stringer`），或在 VS Code 按住 `Ctrl` 點型別看定義。最常用的是 `Stringer` 和之後會教的 `error`。"]},{title:`什麼時候值得用`,items:["沒有 interface：`[]Tire`、`[]Tube`、`[]Rim` 分開傳，同樣的迴圈寫三次。","有 interface：一個 `[]Product`、一段迴圈；新增氣嘴 `Valve` 時只要寫它的兩個 method，`printProductList` 不用改。","各型別的 `IsAvailable()` 還是要各寫一個，因為規則本來就不同；省掉的是**使用端**的重複。",`只有一個使用端、邏輯又很短時，不一定需要 interface。`]}],code:`type Tire struct {
+	Code         string
+	Size         string
+	Stock        int
+	Discontinued bool
+}
+
+type Tube struct {
+	Code  string
+	Stock int
+}
+
+type Rim struct {
+	Code     string
+	Stock    int
+	Reserved int // 已被訂走的數量
+}
+
+// 三種商品各自決定怎麼顯示、怎麼判斷能不能賣
+func (t *Tire) Label() string {
+	return "輪胎 " + t.Code + "（" + t.Size + "）"
+}
+
+func (t *Tire) IsAvailable() bool {
+	return t.Stock > 0 && !t.Discontinued
+}
+
+func (t *Tube) Label() string {
+	return "內胎 " + t.Code
+}
+
+func (t *Tube) IsAvailable() bool {
+	return t.Stock > 0
+}
+
+func (r *Rim) Label() string {
+	return "輪框 " + r.Code
+}
+
+func (r *Rim) IsAvailable() bool {
+	return r.Stock-r.Reserved > 0
+}
+
+// 符合 fmt.Stringer：fmt.Println 會自動呼叫
+func (t *Tire) String() string {
+	return "輪胎 " + t.Code + "（" + t.Size + "），庫存 " + fmt.Sprint(t.Stock)
+}
+
+// 有 Label() 和 IsAvailable() 的型別都符合 Product
+type Product interface {
+	Label() string
+	IsAvailable() bool
+}
+
+func printProductList(products []Product) {
+	count := 0
+	for _, p := range products {
+		if p.IsAvailable() {
+			fmt.Println("✔", p.Label())
+			count++
+		} else {
+			fmt.Println("✘", p.Label())
+		}
+	}
+	fmt.Println("可販售品項:", count, "/", len(products))
+}
+
+func main() {
+	// 三種不同型別放在同一個 slice，元素型別都是 Product
+	products := []Product{
+		&Tire{Code: "T-001", Size: "15吋", Stock: 3},
+		&Tire{Code: "T-002", Size: "17吋", Stock: 12, Discontinued: true},
+		&Tube{Code: "U-001", Stock: 5},
+		&Rim{Code: "R-001", Stock: 4, Reserved: 4},
+	}
+	printProductList(products)
+
+	tire := Tire{Code: "T-001", Size: "15吋", Stock: 3}
+	fmt.Println(tire)  // 沒有 &：Tire 沒有 String()，用預設格式
+	fmt.Println(&tire) // *Tire 有 String()，fmt 自動呼叫
+}`,output:`✔ 輪胎 T-001（15吋）
+✘ 輪胎 T-002（17吋）
+✔ 內胎 U-001
+✘ 輪框 R-001
+可販售品項: 2 / 4
+{T-001 15吋 3 false}
+輪胎 T-001（15吋），庫存 3`,pitfalls:["沒有對應 method：`*Valve does not implement Sellable (missing method IsAvailable)`。","回傳型別不一致：interface 寫成 `IsAvailable()`（少了 `bool`）會出現 `wrong type for method IsAvailable`，以及 `s.IsAvailable() (no value) used as value`。","method 寫在 `*Tire` 上，卻放 `Tire{...}`（少了 `&`）進 `[]Product`：編譯錯誤，`Tire` 沒有這些 method。","`String()` 寫在 `*Tire` 上時，`fmt.Println(tire)` 不會用到它，要 `fmt.Println(&tire)`。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
 t = (1, 2, 3)
 print('Tuple:', t)
 
