@@ -1823,7 +1823,66 @@ func main() {
 	}))
 }`,output:`[{T-005 17吋 4 false}]
 [{T-001 15吋 3 false}]
-[{T-007 18吋 15 false}]`,pitfalls:["沒用到的**變數和 import** 會編譯失敗，但沒用到的**函式**不會；改寫後留下的舊函式容易被誤用（練習中留下的 `SizeOver18` 就沒有排除負數庫存）。","struct 新增欄位時，具名式 literal 沒寫的欄位是零值（`Discontinued` 為 `false`），既有資料不用改。","函式名稱開頭大寫是 exported，只在自己 package 用的函式用小寫開頭（例如 `StockOver10` → `stockOver10`）。","函式名稱要和行為一致：判斷「等於 17 吋」的函式取名 `sizeOver17` 會讓人誤會。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
+[{T-007 18吋 15 false}]`,pitfalls:["沒用到的**變數和 import** 會編譯失敗，但沒用到的**函式**不會；改寫後留下的舊函式容易被誤用（練習中留下的 `SizeOver18` 就沒有排除負數庫存）。","struct 新增欄位時，具名式 literal 沒寫的欄位是零值（`Discontinued` 為 `false`），既有資料不用改。","函式名稱開頭大寫是 exported，只在自己 package 用的函式用小寫開頭（例如 `StockOver10` → `stockOver10`）。","函式名稱要和行為一致：判斷「等於 17 吋」的函式取名 `sizeOver17` 會讓人誤會。"]},{id:`methods`,title:`Method 與 pointer receiver`,source:`go-basics/main.go`,date:`2026-12-15`,tags:[`函式`,`指標`,`struct`],summary:"method 是綁在型別上的函式；要修改 struct 的資料，receiver 要用 `*`。對應 Go Tour methods/1–8。",points:["`func (t Tire) IsAvailable() bool`：`(t Tire)` 是 receiver，可以把它想成「移到函式名稱前面的第一個參數」。","**method 要修改資料，receiver 就要用 `*Tire`**。用 `Tire` 拿到的是複製品，改完就丟掉了。",`receiver 寫錯**不會有編譯錯誤**，程式照樣跑，只是資料沒改到。`,"用 `.` 呼叫 method 時，`&` 和 `*` 都不用自己寫：`tire.Restock(10)` 會自動轉成 `(&tire).Restock(10)`，`p.IsAvailable()` 也會自動轉成 `(*p).IsAvailable()`。","一般 function **不會自動轉換**：參數是 `*Tire` 就一定要傳 `&tire`，少了 `&` 會編譯錯誤。"],sections:[{title:`method 與 function 對照`,items:["定義：`func (t *Tire) Restock(qty int)` vs `func Restock(t *Tire, qty int)`。","呼叫：`tire.Restock(10)` vs `Restock(&tire, 10)`。","跟單一型別本身相關的操作（`IsAvailable`）通常寫成 method；處理一整批資料的（`filterTires`）寫成 function 比較自然。"]},{title:`怎麼選 Tire 還是 *Tire（methods/8）`,items:["有任何一個 method 要修改資料 → **全部用 `*`**，同一個型別不要混用。","struct 很大，或代表共用的東西（例如持有資料庫連線的 `OrderService`）→ 全部用 `*`。","struct 很小、只是單純的值 → 可以全部用非指標。拿不定主意時，用 `*` 通常不會錯。","實務上用 method 改欄位的情境不多，資料異動大多直接寫 SQL `UPDATE`；`*` receiver 最常見於 Service / Handler。"]},{title:`& 與 * 對照`,items:["`&tire`：取得輪胎的地址，`Tire` → `*Tire`。","`*p`：從地址取回輪胎本體，`*Tire` → `Tire`。","`p := &tire` 之後，`p` 和 `&tire` 指向同一顆輪胎；特地存成 `p` 多半只是教學範例拆開寫。"]}],code:`type Tire struct {
+	Code         string
+	Stock        int
+	Discontinued bool
+}
+
+// 只讀取：判斷是否可販售
+func (t *Tire) IsAvailable() bool {
+	return t.Stock > 0 && !t.Discontinued
+}
+
+// 會修改資料：一定要用 *Tire
+func (t *Tire) Restock(qty int) {
+	t.Stock += qty
+}
+
+func (t *Tire) Discontinue() {
+	t.Discontinued = true
+}
+
+// 錯誤示範：receiver 是複製品，改了也沒用（實務上也不要混用 Tire / *Tire）
+func (t Tire) DiscontinueWrong() {
+	t.Discontinued = true
+}
+
+// function 版本：呼叫時要自己寫 &
+func DiscontinueTire(t *Tire) {
+	t.Discontinued = true
+}
+
+func main() {
+	tire := Tire{Code: "T-004", Stock: 1}
+
+	tire.Restock(10) // Go 自動轉成 (&tire).Restock(10)
+	fmt.Println(tire.Stock)
+
+	tire.DiscontinueWrong()
+	fmt.Println(tire.IsAvailable()) // 還是 true，沒改到
+
+	tire.Discontinue()
+	fmt.Println(tire.IsAvailable())
+
+	other := Tire{Code: "T-007", Stock: 15}
+	DiscontinueTire(&other) // 少了 & 會編譯錯誤
+	fmt.Println(other.Discontinued)
+
+	// range 的 v 是複本：要修改 slice 內的資料要用索引
+	tires := []Tire{{Code: "T-001", Stock: 3}, {Code: "T-002", Stock: 5}}
+	for _, v := range tires {
+		v.Restock(100) // 改到的是複本 v
+	}
+	for i := range tires {
+		tires[i].Restock(1) // 改到 slice 裡的本體
+	}
+	fmt.Println(tires)
+}`,output:`11
+true
+false
+true
+[{T-001 4 false} {T-002 6 false}]`,pitfalls:["`func (t Tire) Discontinue()` 能編譯、能執行，但 `Discontinued` 永遠不會變成 `true`。","`DiscontinueTire(tire)` 編譯錯誤：`cannot use tire (variable of struct type Tire) as *Tire value`，意思是「要的是地址，給的是本體」，加上 `&` 即可。","`&tire.Restock(5)` 編譯錯誤：`.` 優先於 `&`，會被解讀成 `&(tire.Restock(5))`；要寫 `(&tire).Restock(5)`，但直接 `tire.Restock(5)` 就好。","`for _, v := range tires` 裡呼叫 `v.Restock()` 可以編譯（Go 自動取 `&v`），但改到的是複本 `v`，不是 `tires[i]`。能不能呼叫，和會不會改到本體是兩回事。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
 t = (1, 2, 3)
 print('Tuple:', t)
 
