@@ -1416,6 +1416,7 @@ func main() {
       summary: "Go 沒有 try/catch，錯誤是 function 的回傳值；`error` 是內建的 interface，只要求 `Error() string`。對應 Go Tour methods/19–20。",
       points: [
         "**實務上先會這三個就夠**：`fmt.Errorf(\"...%v\", qty)` 建立含變數的錯誤（最常用）、`errors.New(\"...\")` 建立固定文字的錯誤、呼叫端用 `if err != nil` 檢查。",
+        "`type error interface { Error() string }` 是 Go **全域內建、看不到**的定義，到處都能直接用。所以**要當成 `error` 回傳的值，型別一定要有 `Error() string`**；`fmt.Errorf`、`errors.New` 能用，也是因為它們內部的型別寫好了 `Error()`。",
         "回傳值最後一個放 `error`：有錯回傳「零值 + 錯誤」，沒錯回傳「結果 + `nil`」。",
         "`qty, err := strconv.Atoi(input)`：`err` 不是 method，是第二個回傳值；名稱自己取，習慣叫 `err`。",
         "和 JS 對照：JS 是錯誤「丟出來」用 `catch` 接；Go 是錯誤「回傳給你」用 `if` 檢查。",
@@ -1529,6 +1530,7 @@ func main() {
         "`Error()` 裡寫 `fmt.Sprintf(\"...%v\", e)`：`Sprintf` 發現 `e` 有 `Error()` 又去呼叫，無限循環 → `fatal error: stack overflow`。`go vet` 會提示 `causes recursive ... Error method call`，改成 `int(e)`。",
         "`if err != nil` 裡處理完要 `return`，否則會繼續用到錯誤的結果。",
         "`err == nil` 就是 methods/13 的空 interface：盒子裡什麼都沒裝 = 沒有錯誤。",
+        "不要在自己的檔案裡真的寫出 `type error interface {...}`：會產生一個「自己的 `error`」蓋掉內建的，容易混淆。想留作筆記就用 `//` 註解掉。",
       ],
     },
   ],
