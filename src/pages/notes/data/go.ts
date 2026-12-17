@@ -1407,6 +1407,130 @@ func main() {
         "map 用 `range` 跑時順序不固定，每次執行的輸出順序可能不同。",
       ],
     },
+    {
+      id: "errors",
+      title: "Error：錯誤也是 interface",
+      source: "go-basics/errors/main.go",
+      date: "2026-12-17",
+      tags: ["error", "interface", "fmt"],
+      summary: "Go 沒有 try/catch，錯誤是 function 的回傳值；`error` 是內建的 interface，只要求 `Error() string`。對應 Go Tour methods/19–20。",
+      points: [
+        "**實務上先會這三個就夠**：`fmt.Errorf(\"...%v\", qty)` 建立含變數的錯誤（最常用）、`errors.New(\"...\")` 建立固定文字的錯誤、呼叫端用 `if err != nil` 檢查。",
+        "回傳值最後一個放 `error`：有錯回傳「零值 + 錯誤」，沒錯回傳「結果 + `nil`」。",
+        "`qty, err := strconv.Atoi(input)`：`err` 不是 method，是第二個回傳值；名稱自己取，習慣叫 `err`。",
+        "和 JS 對照：JS 是錯誤「丟出來」用 `catch` 接；Go 是錯誤「回傳給你」用 `if` 檢查。",
+      ],
+      sections: [
+        {
+          title: "三站連起來：interface → Stringer → error",
+          items: [
+            "第 1 站：`printStatus` 門口的清單是 `Sellable`，要有 `IsAvailable()`；進門後呼叫 `s.IsAvailable()`，執行的是值自己的版本。",
+            "第 2 站：`fmt.Println` 門口有 `Stringer` 清單，要有 `String()`；有就呼叫它，沒有就用預設格式。",
+            "第 3 站：`fmt.Println` 門口也有 `error` 清單，要有 `Error()`；有就呼叫它印出文字。",
+            "`error` 是 Go **全域內建**的（`type error interface { Error() string }`），不用 import；`Stringer` 則在 `fmt` 套件裡。全域的是型別 `error`（小寫），規定的 method 是 `Error()`（大寫）。",
+          ],
+        },
+        {
+          title: "interface 的本質：約定名稱",
+          items: [
+            "印出什麼內容，**邏輯永遠要自己寫**；interface 做的是「約定一個名稱」，讓別人寫好的程式碼能呼叫到你的邏輯。",
+            "類比 Vue 的 `v-model`：元件邏輯自己寫，但要用約定的 `modelValue` / `update:modelValue`，`v-model` 才會自動接上。",
+            "自己取名 `format()` 也能印出 `127.0.0.1`，但 `fmt` 不認識它：`fmt.Println(ips)` 印 slice 時只有 `String()` 會被自動套用到每個元素。",
+            "怎麼知道有哪些約定：看文件、教學、別人的程式碼。",
+          ],
+        },
+        {
+          title: "誰寫了什麼",
+          items: [
+            "`errors.New` 的原始碼：一個 struct `errorString{ s string }`、一個 `func (e *errorString) Error() string { return e.s }`，回傳 `&errorString{text}`。和自己寫 `Tube` + method + `&Tube{...}` 一樣。",
+            "`errors.New(\"...\")` 回傳的 `error` 裡裝的型別是 `*errorString`；文字只是它的欄位 `s`。",
+            "`Error()` 由**各型別自己寫**（`BadQty` 是你、`*NumError` 是 `strconv`、`fmt.Errorf` 的是 `fmt`）；`fmt.Println` 只寫了「檢查並呼叫」，等於幫你執行 `err.Error()`。",
+            "`fmt.Println` 內部用 type switch：`case error:` 呼叫 `v.Error()`、`case Stringer:` 呼叫 `v.String()`，都不符合才用預設格式（原始碼 `fmt/print.go`）。只有一個 `Println`，預設格式只是其中一個分支。",
+            "收 `any` 的工具（`fmt.Println`、轉 JSON）才需要判斷型別；收 interface 或具體型別的 function 不用判斷，大部分 function 屬於後者。",
+            "`strconv.Atoi` 失敗時回傳 `*NumError` struct（`Func`、`Num`、`Err` 三個欄位），組出 `strconv.Atoi: parsing \"abc\": invalid syntax`。用 struct 是因為要存好幾個資訊。",
+          ],
+        },
+        {
+          title: "Go Tour 練習：自訂 error 型別（實務少見）",
+          items: [
+            "練習目的：看到 error 就是 interface，**任何型別只要有 `Error() string` 就是 error**，連數字都可以。實務上用 `fmt.Errorf`；只有呼叫端要判斷「是哪一種錯誤」時才自訂型別。",
+            "`type BadQty int` + `func (e BadQty) Error() string`；型別名稱不要含 `Error`，否則容易和 method 名稱混淆。",
+            "`BadQty(qty)` 是**型別轉換**（`型別(值)`，像 `int(e)`），不是 function：值還是 -3，只是換成有 `Error()` 的型別；能換是因為底層都是 `int`。",
+            "不能直接 `return 0, qty`：`int does not implement error (missing method Error)`。也不能幫 `int` 加 method：`cannot define new methods on non-local type int`，所以才要自訂型別。",
+            "判斷方式：名稱前面沒有 `.`（`BadQty(qty)`）是型別轉換；前面有 `.`（`err.Error()`）是呼叫 method。",
+          ],
+        },
+        {
+          title: "fmt.Errorf 與 fmt.Sprintf",
+          items: [
+            "`func Errorf(format string, a ...any) error`：**產生** error，不是收 error。",
+            "`fmt.Sprintf` 回傳 `string`，`fmt.Errorf` 回傳 `error`，寫法完全一樣。",
+            "`...any` 表示可以放任意個、任意型別的值。",
+          ],
+        },
+      ],
+      code: `// 實務最常用：fmt.Errorf
+func restock(stock int, qty int) (int, error) {
+	if qty <= 0 {
+		return 0, fmt.Errorf("補貨數量不正確：%v", qty)
+	}
+	return stock + qty, nil
+}
+
+// Go Tour 練習：自訂 error 型別（實務少見，用來理解 error 是 interface）
+type BadQty int
+
+func (e BadQty) Error() string {
+	return fmt.Sprintf("補貨數量不正確：%v", int(e)) // 要用 int(e)，寫 e 會無限呼叫自己
+}
+
+func restockCustom(stock int, qty int) (int, error) {
+	if qty <= 0 {
+		return 0, BadQty(qty)
+	}
+	return stock + qty, nil
+}
+
+// 簡化版的 fmt.Println：只示範「檢查並呼叫」
+func myPrintln(v any) {
+	switch x := v.(type) {
+	case error:
+		fmt.Println(x.Error())
+	case fmt.Stringer:
+		fmt.Println(x.String())
+	default:
+		fmt.Println(x)
+	}
+}
+
+func main() {
+	// 標準寫法：呼叫端用 if err != nil 檢查
+	newStock, err := restock(5, 10)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println("補貨後庫存：", newStock)
+
+	_, err = restock(5, -3)
+	fmt.Println(err)
+
+	_, err = restockCustom(5, -3)
+	fmt.Println(err)
+
+	// 內建 function 也是同樣的模式
+	_, err = strconv.Atoi("abc")
+	fmt.Println(err)
+
+	myPrintln(BadQty(-3))
+}`,
+      output: "補貨後庫存： 15\n補貨數量不正確：-3\n補貨數量不正確：-3\nstrconv.Atoi: parsing \"abc\": invalid syntax\n補貨數量不正確：-3",
+      pitfalls: [
+        "`Error()` 裡寫 `fmt.Sprintf(\"...%v\", e)`：`Sprintf` 發現 `e` 有 `Error()` 又去呼叫，無限循環 → `fatal error: stack overflow`。`go vet` 會提示 `causes recursive ... Error method call`，改成 `int(e)`。",
+        "`if err != nil` 裡處理完要 `return`，否則會繼續用到錯誤的結果。",
+        "`err == nil` 就是 methods/13 的空 interface：盒子裡什麼都沒裝 = 沒有錯誤。",
+      ],
+    },
   ],
   reference: {
     title: "fmt 格式化速查",
