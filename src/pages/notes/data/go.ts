@@ -1217,6 +1217,196 @@ func main() {
         "`String()` 寫在 `*Tire` 上時，`fmt.Println(tire)` 不會用到它，要 `fmt.Println(&tire)`。",
       ],
     },
+    {
+      id: "interface-values",
+      title: "Interface 的值、nil 與 any",
+      source: "go-basics/methods/main.go",
+      date: "2026-12-17",
+      tags: ["interface", "指標", "零值"],
+      summary: "interface 變數裡裝了「值 + 型別」；型別決定呼叫哪個版本的 method。對應 Go Tour methods/11–14。",
+      points: [
+        "interface 像**貼了型別標籤的盒子**：`var s Sellable = &Tube{...}` 裡裝的是（值：那顆內胎，型別：`*Tube`）。",
+        "呼叫 `s.IsAvailable()` 時，Go 看盒子上的型別決定執行誰的版本；同一個 `s` 換裝 `*Rim`，就改執行 `Rim` 的版本。",
+        "`Sellable` 是型別、不是值，不能寫 `Sellable.IsAvailable()`；要先有一個值放進變數，再用變數呼叫。",
+        "`type Sellable interface {...}` 是**定義型別**；`var s Sellable = ...` 是**宣告這個型別的變數**，和 `type Tire struct` / `var t Tire` 的關係一樣。參數 `func printStatus(s Sellable)` 也是同一回事。",
+      ],
+      sections: [
+        {
+          title: "Tube、*Tube、&tube",
+          items: [
+            "`Tube`：型別，內胎本體。",
+            "`*Tube`：型別，內胎的「儲位編號」（地址）。",
+            "`&tube`：動作，查出 `tube` 的儲位；得到的是一個型別為 `*Tube` 的**值**。不能說 `&tube` 等於 `*Tube`，就像不能說 `5` 等於 `int`。",
+            "`&` 要接在值（`&tube`、`&Tube{...}`）前面，不能接在型別前面。`*Tube` 寫在「要求」的地方（參數、receiver），`&` 寫在「提供」的地方。",
+            "Go 的變數宣告時就決定型別，之後不變：`var tube *Tube` 雖然值是 `nil`，型別一直是 `*Tube`。",
+          ],
+        },
+        {
+          title: "兩種 nil（methods/12、13）",
+          items: [
+            "**有型別、值是 nil**：`var tube *Tube` 再放進 `s1`。Go 知道要執行 `Tube` 的 method，所以呼叫成功；在 method 裡讀 `t.Stock` 才會當掉。",
+            "**沒有型別、也沒有值**：只寫 `var s2 Sellable`。Go 不知道要執行誰的版本，`s2.IsAvailable()` 一呼叫就當掉。",
+            "兩種都是 `panic: runtime error: invalid memory address or nil pointer dereference`，類似 JS 的 `Cannot read properties of null`。",
+            "在 method 裡檢查 `if t == nil` 的寫法不常見，知道有這回事就好。",
+          ],
+        },
+        {
+          title: "空的 interface：interface{} 與 any（methods/14）",
+          items: [
+            "`interface{}` 的 method 清單是空的，門口什麼都不檢查，所以任何值都能放進去。",
+            "`any` 是新寫法，意思和 `interface{}` 完全一樣；Go Tour 寫在 `any` 出現之前，所以用 `interface{}`。",
+            "`fmt.Println` 能印任何東西，就是因為參數型別是 `any`。",
+            "**能不用就不用**：放進 `any` 後什麼都不能做（`v.Stock` 編譯錯誤），等於放棄型別檢查；要用時得先用 type assertion 取回原本的型別。",
+          ],
+        },
+      ],
+      code: `type Tube struct {
+	Code  string
+	Stock int
+}
+
+func (t *Tube) IsAvailable() bool {
+	if t == nil { // 沒有這段檢查，下一行 t.Stock 會當掉
+		fmt.Println("沒有內胎資料")
+		return false
+	}
+	return t.Stock > 0
+}
+
+type Sellable interface {
+	IsAvailable() bool
+}
+
+func describe(v any) {
+	fmt.Printf("(%v, %T)\\n", v, v)
+}
+
+func main() {
+	// 有值、有型別
+	var s Sellable = &Tube{Code: "U-001", Stock: 5}
+	fmt.Printf("(%v, %T)\\n", s, s)
+	fmt.Println(s.IsAvailable())
+
+	// 有型別、值是 nil：method 照樣會被呼叫
+	var tube *Tube
+	var s1 Sellable = tube
+	fmt.Printf("(%v, %T)\\n", s1, s1)
+	fmt.Println(s1.IsAvailable())
+
+	// 沒有型別也沒有值：呼叫 method 直接當掉
+	var s2 Sellable
+	fmt.Printf("(%v, %T)\\n", s2, s2)
+	// s2.IsAvailable() // panic
+
+	// any：什麼都能放
+	describe(42)
+	describe("U-001")
+	describe(Tube{Code: "U-002", Stock: 0})
+}`,
+      output: "(&{U-001 5}, *main.Tube)\ntrue\n(<nil>, *main.Tube)\n沒有內胎資料\nfalse\n(<nil>, <nil>)\n(42, int)\n(U-001, string)\n({U-002 0}, main.Tube)",
+      pitfalls: [
+        "`%T` 印出的 `*main.Tube`，`main.` 是 package 名稱。",
+        "官方範例的 `I`、`T`、`S`、`M` 只是單字母名稱：`I` 是 interface、`T` 是 struct、`S` 是欄位（不是 method）、`M()` 才是 method。",
+        "放進 interface 時 Go **不會**自動補 `&`：method 寫在 `*Tube` 上，`var s Sellable = Tube{...}` 會編譯錯誤。自動補 `&` 只發生在直接用變數呼叫 method（`tube.IsAvailable()`）。",
+      ],
+    },
+    {
+      id: "type-assertion-stringer",
+      title: "Type assertion、type switch 與 Stringer",
+      source: "go-basics/methods/main.go",
+      date: "2026-12-17",
+      tags: ["interface", "fmt"],
+      summary: "從 interface 取回原本的型別，以及讓 `fmt.Println` 自動使用自訂格式。對應 Go Tour methods/15–18。",
+      points: [
+        "`v.(Tube)`：「我認為 `v` 裡裝的是 `Tube`，請拿出來」。**一律寫 `tube, ok := v.(Tube)`**，猜錯時 `ok` 是 `false`、拿到零值，程式不會當掉；寫法和 map 的 `value, ok := m[key]` 一樣。",
+        "不加 `ok` 又猜錯會當掉：`panic: interface conversion: interface {} is main.Tube, not string`。",
+        "`switch x := v.(type)` 一次判斷多種型別；`.(type)` 只能用在 switch 裡。在 `case Tube:` 裡 `x` 就是 `Tube`，讀 `x.Size` 會編譯錯誤。",
+        "幫型別寫 `String() string`，`fmt.Println` 就會自動用它來印。這個 interface 叫 `fmt.Stringer`，不需要在程式裡寫出這個名字。",
+      ],
+      sections: [
+        {
+          title: "為什麼 fmt.Println 會呼叫 String()",
+          items: [
+            "寫 `fmt` 的人在 `Println` 裡預先寫好檢查：用 type assertion 問值是不是 `Stringer`，是就呼叫 `String()`，否則用預設格式。",
+            "前提是套件的 function **真的寫了檢查並呼叫**；光是套件定義了某個 interface 不會有作用。會不會呼叫，要看 function 的文件。",
+            "`fmt.Println(&tire)`：由 `Println` 呼叫 `String()`。`fmt.Println(tire.String())`：你自己呼叫，`Println` 只收到字串。印出結果相同。",
+            "差別在沒有 `String()` 時：前者照樣用預設格式印出，後者編譯錯誤。實務上通常寫前者。",
+            "`fmt.Println(name, ip)` 會**一個一個分開處理**：`name` 是字串直接印，只有 `ip` 會觸發 `String()`。",
+          ],
+        },
+        {
+          title: "寫 String() 的四個部分",
+          items: [
+            "receiver `(ip IPAddr)`：這個 method 屬於誰；它不是參數，`String()` 本身沒有參數。",
+            "名稱一定要叫 `String`，回傳型別一定是 `string`，內容用 `return` 回傳組好的字串。",
+            "receiver 用不用 `*`：看這個型別的**其他** method。有 method 要改值就全部用 `*`，`fmt.Println` 時也要傳 `&tire`；IPAddr 練習沒有要改值的 method，所以用 `(ip IPAddr)`。",
+          ],
+        },
+        {
+          title: "fmt.Sprintf",
+          items: [
+            "`Println` 會**印出來**；`Sprintf` 只**組字串回傳**（S = String），不會印。",
+            "類似 JS 的 template literal：`` `${a}.${b}` `` ≈ `fmt.Sprintf(\"%v.%v\", a, b)`。Go 先用 `%v` 佔位，再把值依序放在後面，數量要一致。",
+            "`String()` 的工作是回傳字串，所以裡面用 `Sprintf`，不用 `Println`。數字不能直接用 `+` 接字串，所以 IPAddr 用 `Sprintf`。",
+          ],
+        },
+      ],
+      code: `type Tire struct {
+	Code string
+	Size string
+}
+
+type Tube struct {
+	Code  string
+	Stock int
+}
+
+type IPAddr [4]byte
+
+// 符合 fmt.Stringer：fmt.Println(ip) 會自動呼叫
+func (ip IPAddr) String() string {
+	return fmt.Sprintf("%v.%v.%v.%v", ip[0], ip[1], ip[2], ip[3])
+}
+
+func describe(v any) {
+	switch x := v.(type) {
+	case Tire:
+		fmt.Println("輪胎", x.Code, "尺寸", x.Size)
+	case Tube:
+		fmt.Println("內胎", x.Code, "庫存", x.Stock)
+	default:
+		fmt.Println("不認識的東西：", x)
+	}
+}
+
+func main() {
+	var v any = Tube{Code: "U-001", Stock: 5}
+
+	// type assertion：一律加 ok
+	tube, ok := v.(Tube)
+	fmt.Println(tube.Stock, ok)
+	n, ok := v.(int)
+	fmt.Println(n, ok)
+
+	// type switch
+	describe(Tire{Code: "T-001", Size: "15吋"})
+	describe(v)
+	describe(42)
+
+	// Stringer
+	ip := IPAddr{127, 0, 0, 1}
+	fmt.Println(ip)
+	fmt.Println("loopback", ip) // 每個值分開處理，只有 ip 會呼叫 String()
+}`,
+      output: "5 true\n0 false\n輪胎 T-001 尺寸 15吋\n內胎 U-001 庫存 5\n不認識的東西： 42\n127.0.0.1\nloopback 127.0.0.1",
+      pitfalls: [
+        "`fmt.Sprintf(...)` 單獨放在迴圈裡沒接回傳值：`result of fmt.Sprintf call not used`，什麼都不會印。",
+        "`fmt.Printf(ip)`：第一個參數一定要是格式字串，會出現 `cannot use ip (variable of array type IPAddr) as string value`；改用 `fmt.Println(ip)` 或 `fmt.Printf(\"%v\\n\", ip)`。",
+        "官方 IPAddr 練習的 `\"loopback\"`、`\"googleDNS\"` 是 map 的 key，不是欄位；`IPAddr` 已定義為 `[4]byte`，不用改。",
+        "interface 加上 `String() string` 後，沒有 `String()` 的型別（`*Tube`、`*Rim`）就不再符合：`missing method String`。",
+        "map 用 `range` 跑時順序不固定，每次執行的輸出順序可能不同。",
+      ],
+    },
   ],
   reference: {
     title: "fmt 格式化速查",
