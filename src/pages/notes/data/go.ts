@@ -1462,6 +1462,17 @@ func main() {
           ],
         },
         {
+          title: "errors.New 與 fmt.Errorf 怎麼選",
+          items: [
+            "訊息是**固定的一句話**，不需要帶入變數 → `errors.New(\"補貨數量必須大於 0\")`。",
+            "訊息要**帶入變數**，例如實際輸入的數量 → `fmt.Errorf(\"補貨數量不正確：%v\", qty)`。`errors.New` 只收一段字串，沒有 `%v`。",
+            "兩個都很常見。錯誤訊息寫成「該怎麼修正」（必須大於 0）比只說「不正確」更好懂。",
+            "import：`errors.New` 要 `import \"errors\"`；`fmt.Errorf` 只要 `fmt`。import 了沒用到會編譯錯誤（`\"errors\" imported and not used`），所以沒用到就要拿掉。",
+            "`error`（型別，全域內建，不用 import）和 `errors`（套件，多了 s，用 `errors.New` 時才 import）不是同一個東西。",
+            "一個 function 可以有好幾個檢查，**遇到第一個錯誤就 `return`**，後面的檢查不會執行。例如出貨：先檢查 `orderID == \"\"` → `errors.New(\"工單編號不可空白\")`，再檢查 `qty > stock` → `errors.New(\"庫存不足，無法出貨\")`，都通過才 `return stock - qty, nil`。",
+          ],
+        },
+        {
           title: "fmt.Errorf 與 fmt.Sprintf",
           items: [
             "`func Errorf(format string, a ...any) error`：**產生** error，不是收 error。",
@@ -1531,6 +1542,380 @@ func main() {
         "`if err != nil` 裡處理完要 `return`，否則會繼續用到錯誤的結果。",
         "`err == nil` 就是 methods/13 的空 interface：盒子裡什麼都沒裝 = 沒有錯誤。",
         "不要在自己的檔案裡真的寫出 `type error interface {...}`：會產生一個「自己的 `error`」蓋掉內建的，容易混淆。想留作筆記就用 `//` 註解掉。",
+      ],
+    },
+    {
+      id: "readers",
+      title: "Reader：可以讀資料的 interface",
+      source: "go-basics/errors/main.go",
+      date: "2026-12-18",
+      tags: ["interface", "io"],
+      summary: "`io.Reader` 是「可以讀資料的東西」的門口清單；實務上把 Reader 交給 `io.ReadAll` 讀完，很少自己呼叫或實作 `Read`。對應 Go Tour methods/21–22（23–25 跳過）。",
+      points: [
+        "`io.Reader` 是 interface，清單上只有 `Read`：有 `Read` method 的就是 Reader。檔案、網路連線、HTTP request 內容、字串都符合。",
+        "**實務寫法**：`data, err := io.ReadAll(r)` 一次讀完，回傳 `[]byte` 和 `error`；用 `string(data)` 轉成字串。之後寫 API 時，前端送來的 JSON 就在 request 內容（一個 Reader）裡。",
+        "`strings.NewReader(\"...\")` 是 function（像 `errors.New`），回傳的 `*strings.Reader` 有 `Read`，所以能傳給 `io.ReadAll`。",
+        "Go Tour 官方範例用迴圈每次讀 8 個 byte，只是示範 `Read` 的運作；實務上不會自己這樣寫。",
+      ],
+      sections: [
+        {
+          title: "別人負責流程，你負責自己才知道的部分",
+          items: [
+            "直覺上像「把值帶去別人家，別人叫你讀自己」：因為**只有值自己知道資料在哪**（記憶體、硬碟、網路）。",
+            "`io.ReadAll` 只負責流程：「給我下一段 → 收起來 → 再給我下一段 → … → 沒有了 → 全部交給你」，所以會重複呼叫 `r.Read`。",
+            "和之前同一個模式：`printStatus` 叫 `s.IsAvailable()`、`fmt.Println` 叫 `err.Error()`、`io.ReadAll` 叫 `r.Read(...)`。",
+            "`r.Read` 就是呼叫 `r` 的 `Read` method（像 `tire.Label()`）；內容是 `strings` 套件寫的，呼叫的是 `io.ReadAll`，不用懂細節。",
+          ],
+        },
+        {
+          title: "io.Reader 和 strings.Reader",
+          items: [
+            "兩個**都是型別**：`io.Reader` 是 interface（像 `Sellable`），`strings.Reader` 是 struct（像 `Tire`），`Read` 是 `strings.Reader` 的 method（像 `IsAvailable`）。",
+            "`xx.` 是套件名稱：和本地寫的 interface、struct、method 是同樣的東西，只是定義在別的套件，使用時要加前綴。",
+            "**連同套件名稱一起讀**：`io.Reader` = 可以讀的清單；`strings.Reader` = 從字串讀的實際型別；`bytes.Reader` = 從 byte 讀的實際型別。",
+          ],
+        },
+        {
+          title: "Read 的格式（看懂就好）",
+          items: [
+            "`Read(b []byte) (n int, err error)`：你給它一個**空箱子** `b`，它把資料裝進去，告訴你**裝了幾格** `n`，以及**有沒有出錯** `err`。",
+            "這部分由 `io.ReadAll` 在內部處理，看不懂不影響使用。",
+          ],
+        },
+        {
+          title: "Go Tour 練習：自己寫 Reader（methods/22，實務少見）",
+          items: [
+            "和 `BadQty` 實作 `Error()` 同一件事：寫 `Read` method，讓 `MyReader` 符合 `io.Reader`。",
+            "`type MyReader struct{}` 是沒有欄位的 struct，只用來掛 method。",
+            "參數要取名字（`b []byte`），method 裡才能操作它；只寫 `Read([]byte)` 會用不到。",
+            "`'A'` 用單引號是一個字元；`\"A\"` 是字串，這裡不能用。",
+            "`reader.Validate` 是 Go Tour 網站專用，本機沒有；本機測試改成 `make([]byte, 5)` 準備空箱子，自己呼叫 `Read`。",
+          ],
+        },
+        {
+          title: "跳過 methods/23–25 的原因",
+          items: [
+            "觀念相同：都是「幫型別寫 method，符合別人定義的 interface」，已用 `Error()`、`String()`、`Read()` 練過。",
+            "難點在數學（rot13 字母位移、圖片座標與顏色），對理解 interface 沒幫助。",
+            "和 BPM / API 工作關係小，後面的 Generics、Concurrency 也不會用到；需要處理圖片時再回來看。",
+          ],
+        },
+      ],
+      code: `// Go Tour 練習：自己寫一個 Reader（實務少見）
+type MyReader struct{}
+
+// 有 Read 就符合 io.Reader：把空箱子 b 的每一格填成 'A'
+func (r MyReader) Read(b []byte) (int, error) {
+	for i := range b {
+		b[i] = 'A'
+	}
+	return len(b), nil
+}
+
+func main() {
+	// 實務寫法：把 Reader 交給 io.ReadAll 一次讀完
+	r := strings.NewReader("T-001,T-002")
+	data, err := io.ReadAll(r)
+	if err != nil {
+		fmt.Println("讀取失敗：", err)
+		return
+	}
+	fmt.Println(string(data))
+
+	// 自己準備一個 5 格的空箱子，呼叫 MyReader 的 Read
+	b := make([]byte, 5)
+	n, err := MyReader{}.Read(b)
+	fmt.Println(n, err, string(b))
+}`,
+      output: "T-001,T-002\n5 <nil> AAAAA",
+      pitfalls: [
+        "註解或程式裡寫 `read`（小寫）是錯的：Go 區分大小寫，method 是 `Read`。",
+        "說「`io.ReadAll` 門口有 interface read 檢查」不精確：清單名稱是 `io.Reader`，`Read` 是清單上的 method。",
+        "本機呼叫 `reader.Validate` 會出現 `undefined: reader`。",
+      ],
+    },
+    {
+      id: "generics",
+      title: "Generics：讓 function 和 struct 用在不同型別",
+      source: "Go Tour generics/1–2",
+      date: "2026-12-18",
+      tags: ["generics", "slice", "struct"],
+      summary: "`[T 限制]` 讓同一段程式碼用在不同型別，又不像 `any` 失去型別資訊。實務上多半是**使用**內建的 `slices` 等套件，自己寫的機會不多。對應 Go Tour generics/1–2。",
+      points: [
+        "`func Index[T comparable](s []T, x T) int`：`T` 是代號，代表「某個型別」，呼叫時才決定；`comparable` 是限制條件。",
+        "**function**：呼叫時 Go 自動判斷 `T`，`Index(codes, \"T-002\")` 的 `codes` 是 `[]string`，所以 `T` 是 `string`。",
+        "**struct**：`type Response[T any] struct { Data T }`，使用時要自己寫出 `T`：`Response[Tire]{...}`。",
+        "和 `any` 的差別：`Data any` 要先 type assertion 才能讀 `Stock`；`Response[Tire]` 的 `Data` 就是 `Tire`，`r.Data.Stock` 直接可用。",
+        "沒有 generics 就要分別寫 `IndexString`、`IndexInt` 兩個幾乎一樣的 function。",
+      ],
+      sections: [
+        {
+          title: "限制條件：comparable 與 any",
+          items: [
+            "`comparable`：`T` 必須能用 `==` 比較，因為 function 裡寫了 `v == x`。",
+            "可以用 `==`：`int`、`float64`、`string`、`bool`、指標（`*Tire`）、欄位全部可比較的 struct（`Tire`）。",
+            "不能用 `==`：slice、map、function，以及含有 slice 或 map 欄位的 struct（例如 `Order` 有 `Items []string`）。",
+            "slice 不能比較，類似 JS 的 `[1, 2] === [1, 2]` 是 `false`：Go 不會自動逐一比較裡面的值。",
+            "`any`：什麼型別都可以；用在沒有 `==` 等操作的地方，例如 `Response[T any]`。",
+          ],
+        },
+        {
+          title: "實務上在哪裡用到",
+          items: [
+            "**最常見：使用內建 `slices` 套件**：`slices.Contains`、`slices.Index`、`slices.Sort`，`[]string`、`[]int` 都能用。類似 JS 的 `.includes()`、`.indexOf()`、`.sort()`。",
+            "偶爾自己寫：統一的外層格式，例如 API 回應 `Response[T]`、分頁結果 `Page[T] { Items []T; Total int }`。",
+            "很少：計算庫存、檢查工單等業務邏輯，型別固定，不需要 generics。",
+            "Go Tour 的 `List[T]` 鏈結串列是資料結構示範，業務程式碼用 slice 就夠了。",
+          ],
+        },
+        {
+          title: "怎麼分辨是不是泛型",
+          items: [
+            "能接不同型別的不一定是泛型，也可能是 interface 或 `any`。**看定義有沒有中括號 `[ ]`**。",
+            "泛型：`func Index[S ~[]E, E comparable](s S, v E) int`（`slices.Index`；`S ~[]E` 這類寫法不用懂）。",
+            "`any`：`func Println(a ...any)`。interface：`func ReadAll(r io.Reader)`。",
+            "在 VS Code 把滑鼠移到 function 名稱上，就能看到定義。",
+          ],
+        },
+      ],
+      code: `type Tire struct {
+	Code  string
+	Stock int
+}
+
+// generic function：找出 x 在 s 裡的位置，找不到回傳 -1
+func Index[T comparable](s []T, x T) int {
+	for i, v := range s {
+		if v == x {
+			return i
+		}
+	}
+	return -1
+}
+
+// generic type：API 回應的外層格式，Data 的型別由使用時決定
+type Response[T any] struct {
+	Success bool
+	Data    T
+}
+
+func main() {
+	codes := []string{"T-003", "T-001", "T-002"}
+	stocks := []int{12, 3, 8}
+
+	// 呼叫 function 時，Go 自動判斷 T
+	fmt.Println(Index(codes, "T-001"))
+	fmt.Println(Index(stocks, 99))
+
+	// struct 要自己寫出 T
+	r := Response[Tire]{Success: true, Data: Tire{Code: "T-001", Stock: 3}}
+	fmt.Println(r.Data.Stock) // Go 知道 Data 是 Tire，可以直接讀
+
+	// 實務最常見：使用內建的 slices 套件
+	fmt.Println(slices.Contains(codes, "T-002"))
+	slices.Sort(codes)
+	slices.Sort(stocks)
+	fmt.Println(codes, stocks)
+}`,
+      output: "1\n-1\n3\ntrue\n[T-001 T-002 T-003] [3 8 12]",
+      pitfalls: [
+        "把含有 slice 欄位的 struct 傳給 `[T comparable]` 的 function 會編譯錯誤，因為它不能用 `==`。",
+        "generic struct 使用時忘了寫 `[Tire]`：struct 不會自動判斷 `T`，只有 function 會。",
+        "`slices` 是套件要 import；`slices.Sort` 會直接修改原本的 slice，不是回傳新的。",
+      ],
+    },
+    {
+      id: "goroutine-channel",
+      title: "Concurrency：goroutine、channel 與 select",
+      source: "Go Tour concurrency/1–6",
+      date: "2026-12-18",
+      tags: ["concurrency", "goroutine", "channel", "select"],
+      summary: "`go` 讓 function 在背景同時執行（goroutine），channel 負責把結果傳回來。寫 API 時同時查多個來源、設定逾時都會用到。對應 Go Tour concurrency/1–6。",
+      points: [
+        "**goroutine**：在 function 呼叫前面加 `go`，它就在背景執行，`main` 不會等它。`main` 結束時，所有 goroutine 會被直接中止。",
+        "**channel**：goroutine 之間傳資料的管道。`ch := make(chan StockResult)` 建立，`ch <- v` 送出，`v := <-ch` 接收。",
+        "**送和接會互相等待**：沒人接，送的一方會卡住；沒人送，接的一方會卡住。所有 goroutine 都卡住時會出現 `deadlock`。",
+        "**送幾次就接幾次**：啟動 3 個 goroutine 就接 3 次，常用 `for range codes` 控制次數。",
+        "**先完成的先接到**：接到的順序不固定，所以結果要帶 `Code`，收進 map 再用 key 取，不要靠順序。",
+        "前端類比：像同時發出多個 `fetch`，再用 `Promise.all` 收結果；但 Go 沒有 `await`，是用 `<-ch` 等待。",
+      ],
+      sections: [
+        {
+          title: "buffered channel（暫存區）",
+          items: [
+            "`make(chan string, 2)`：有 2 格暫存區，暫存區沒滿時，送的一方放進去就能離開，不用等人接。",
+            "接收方式一樣是 `<-ch`，從暫存區依序拿出來。",
+            "全部都會接收時，有沒有暫存區結果一樣。",
+            "有差的情況：**只接一部分**（例如只要最快的那個）。沒有暫存區時，其他 goroutine 送不出去，會永遠卡住（goroutine leak）；有足夠暫存區，它們放進去就結束了。",
+            "實務上不常用，大部分情況用一般 channel 即可。",
+          ],
+        },
+        {
+          title: "range 與 close",
+          items: [
+            "不知道會送幾筆時，送的一方送完呼叫 `close(ch)`，接的一方用 `for v := range ch` 一直接，直到 channel 被關閉。",
+            "**只有送的一方可以 close**，接的一方不要 close。",
+            "沒有 close 的話，`range` 會一直等下一筆，最後變成 deadlock。",
+          ],
+        },
+        {
+          title: "select：同時等多個 channel",
+          items: [
+            "`select` 會等其中一個 `case` 可以執行，**誰先準備好就執行誰**，只執行一個。",
+            "`case <-time.After(1 * time.Second)`：超過時間就走這條，用來設定逾時。",
+            "加上 `default`：所有 case 都還沒準備好時，直接執行 `default`，不等待。",
+            "實務用途：同時查 ERP 和 MES 用先回來的結果、外部 API 太慢就回傳逾時錯誤。",
+            "實務上取消和逾時通常會用 `context`（尚未學）。",
+          ],
+        },
+      ],
+      code: `type StockResult struct {
+	Code  string
+	Stock int
+}
+
+// 模擬查詢庫存：0.1 秒後把結果送進 channel
+func checkStock(code string, stock int, ch chan StockResult) {
+	time.Sleep(100 * time.Millisecond)
+	ch <- StockResult{Code: code, Stock: stock}
+}
+
+// 送完全部工單後 close，讓接收端的 range 知道結束
+func loadOrders(ch chan string) {
+	for _, no := range []string{"WO-001", "WO-002"} {
+		ch <- no
+	}
+	close(ch)
+}
+
+func query(source string, d time.Duration, ch chan string) {
+	time.Sleep(d)
+	ch <- source
+}
+
+func main() {
+	// 1. goroutine + channel：同時查三筆，送幾次就接幾次
+	ch := make(chan StockResult)
+	codes := []string{"T-001", "T-002", "T-003"}
+	for i, code := range codes {
+		go checkStock(code, (i+1)*10, ch)
+	}
+	stockByCode := make(map[string]int)
+	for range codes {
+		r := <-ch // 誰先完成就先接到誰，所以用 Code 當 key
+		stockByCode[r.Code] = r.Stock
+	}
+	fmt.Println(stockByCode["T-001"], stockByCode["T-002"], stockByCode["T-003"])
+
+	// 2. range + close：不知道會送幾筆時使用
+	orders := make(chan string)
+	go loadOrders(orders)
+	for no := range orders {
+		fmt.Println("處理", no)
+	}
+
+	// 3. select：誰先回來用誰，太久就放棄
+	result := make(chan string, 2) // 有暫存區，慢的那個送得出去，不會卡住
+	go query("ERP", 300*time.Millisecond, result)
+	go query("MES", 500*time.Millisecond, result)
+	select {
+	case src := <-result:
+		fmt.Println("使用", src, "的結果")
+	case <-time.After(1 * time.Second):
+		fmt.Println("逾時")
+	}
+}`,
+      output: "10 20 30\n處理 WO-001\n處理 WO-002\n使用 ERP 的結果",
+      pitfalls: [
+        "`go checkStock(...)` 之後沒有 `<-ch`，`main` 直接結束，goroutine 的結果全部看不到。",
+        "接收次數比送出次數多：多出來的 `<-ch` 永遠等不到，出現 `fatal error: all goroutines are asleep - deadlock!`。",
+        "用 `a := <-ch`、`b := <-ch` 並假設 `a` 是 T-001：順序不固定，要靠結果裡的 `Code` 判斷。",
+        "接收端呼叫 `close`，或 close 之後還送資料：會 panic。",
+      ],
+    },
+    {
+      id: "mutex-waitgroup",
+      title: "Concurrency：sync.Mutex 與 sync.WaitGroup",
+      source: "Go Tour concurrency/9（WaitGroup 為額外補充）",
+      date: "2026-12-18",
+      tags: ["concurrency", "mutex", "waitgroup", "sync"],
+      summary: "多個 goroutine 修改同一份資料要用 `sync.Mutex` 上鎖；不需要回傳結果、只需要「等全部做完」時用 `sync.WaitGroup`。對應 Go Tour concurrency/9，WaitGroup 不在 Go Tour 裡。",
+      points: [
+        "**race condition**：多個 goroutine 同時讀寫同一個變數，結果會錯。例如 1000 個 goroutine 各扣 1 次庫存，最後不一定是 0。",
+        "**Mutex**：`mu.Lock()` 上鎖，同一時間只有一個 goroutine 能進去；`mu.Unlock()` 解鎖。常寫成 `defer mu.Unlock()`，避免忘記。",
+        "**只要有任何一個 method 會修改資料**，所有讀寫那份資料的地方都要上鎖（例如 `Ship` 和 `Restock` 都要）。",
+        "struct 裡有 `sync.Mutex`，method 要用 pointer receiver（`*Inventory`），不然複製出來的是另一把鎖。",
+        "**WaitGroup** 是計數器：`wg.Add(1)` 加 1、`wg.Done()` 減 1、`wg.Wait()` 等到歸零。",
+        "前端類比：WaitGroup 類似 `Promise.all` 只等全部完成、不拿結果；要拿結果用 channel。",
+      ],
+      sections: [
+        {
+          title: "wg.Go（Go 1.25 以上）",
+          items: [
+            "`wg.Go(inv.Ship)` 等於 `wg.Add(1)` + `go func() { defer wg.Done(); inv.Ship() }()`，自動處理 Add 和 Done。",
+            "傳的是 function 本身，**不要加 `()`**。",
+            "只接受沒有參數、沒有回傳值的 function；需要參數就包一層：`wg.Go(func() { inv.Restock(10) })`。",
+            "公司專案要先看 `go.mod` 的 Go 版本，低於 1.25 只能用 `Add`／`Done`。",
+          ],
+        },
+        {
+          title: "WaitGroup 和 channel 怎麼選",
+          items: [
+            "**需要 goroutine 回傳結果**（例如查庫存）：用 channel。",
+            "**只需要等全部做完**（例如批次出貨、批次寫入）：用 WaitGroup。",
+            "兩者可以一起用：WaitGroup 等全部完成後 `close(ch)`。",
+          ],
+        },
+      ],
+      code: `type Inventory struct {
+	mu    sync.Mutex
+	stock int
+}
+
+// 多個 goroutine 同時修改 stock，要先上鎖
+func (inv *Inventory) Ship() {
+	inv.mu.Lock()
+	defer inv.mu.Unlock()
+	inv.stock--
+}
+
+func (inv *Inventory) Restock(qty int) {
+	inv.mu.Lock()
+	defer inv.mu.Unlock()
+	inv.stock += qty
+}
+
+func main() {
+	inv := Inventory{stock: 1000}
+	var wg sync.WaitGroup
+
+	// 舊寫法：Add、go、defer Done 自己處理
+	for i := 0; i < 500; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			inv.Ship()
+		}()
+	}
+
+	// Go 1.25+：wg.Go 自動處理 Add 和 Done
+	for i := 0; i < 500; i++ {
+		wg.Go(inv.Ship)
+	}
+	wg.Go(func() {
+		inv.Restock(10) // 需要參數時包一層
+	})
+
+	wg.Wait() // 等計數器歸零
+	fmt.Println("剩餘庫存：", inv.stock)
+}`,
+      output: "剩餘庫存： 10",
+      pitfalls: [
+        "拿掉 `Lock`／`Unlock`：程式不會報錯，但結果每次可能不同，很難發現。",
+        "只在 `Ship` 上鎖、`Restock` 沒有上鎖：一樣會 race condition。",
+        "忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。",
+        "`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。",
+        "`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。",
       ],
     },
   ],
