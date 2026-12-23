@@ -2340,7 +2340,7 @@ func main() {
 
 	wg.Wait() // 等計數器歸零
 	fmt.Println("剩餘庫存：", inv.stock)
-}`,output:`剩餘庫存： 10`,pitfalls:["拿掉 `Lock`／`Unlock`：程式不會報錯，但結果每次可能不同，很難發現。","只在 `Ship` 上鎖、`Restock` 沒有上鎖：一樣會 race condition。","忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。","`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。","`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。"]},{id:`context`,title:`context：取消與逾時`,source:`額外補充（Go Tour 沒有這一頁）`,date:`2026-12-18`,tags:[`concurrency`,`context`,`timeout`,`api`],summary:"`context` 是可以一路傳下去的「取消訊號」：時間到了或使用者離開了，就通知底下正在跑的工作停下來。寫 API 一定會用到。範例自己用 `select` 監聽取消訊號是為了看懂原理，實務上通常把 `ctx` 傳給別人寫好的 function（例如 `db.QueryContext`），由它們處理取消。",points:["**`context.WithTimeout(起點, 1*time.Second)`**：包一層「1 秒後自動取消」，回傳 `ctx` 和 `cancel`。","**`ctx.Done()`** 是一個 channel，取消時會收到訊號；**`ctx.Err()`** 是取消原因，逾時是 `context deadline exceeded`。","**起點**：練習時用 `context.Background()`（空白的 context）；寫 API 時用 `r.Context()`，使用者關掉頁面或斷線時會自動取消。","**外層取消，裡面跟著取消**：從 `r.Context()` 包出來的 `ctx`，使用者 0.5 秒就離開，`ctx` 也在 0.5 秒取消，不用等到逾時。","**慣例**：`ctx context.Context` 放在 function 的第一個參數，一層一層往下傳，取消訊號才能傳到最底層真正在等待的地方。","前端類比：像 `fetch` 搭配 `AbortController`，時間到或元件 unmount 時 `abort()`。"],sections:[{title:`defer cancel() 是收尾，不是逾時`,items:["超過時間的取消是 `WithTimeout` 自己做的，跟 `cancel()` 無關。","`defer cancel()`：function 結束時一定呼叫 `cancel()`。0.3 秒就查完的話，0.3 秒就收掉計時器，不用白白等到 1 秒。","已經逾時取消後，再呼叫一次 `cancel()` 也沒問題。","類比 JS：`setTimeout` 之後提早完成就 `clearTimeout(timer)`；Go 用 `defer` 包起來，從哪個 `return` 離開都不會漏掉。","`WithTimeout` 之後一定要接 `defer cancel()`，`go vet` 也會檢查。"]}],code:`// 模擬查詢 ERP 庫存：要花 2 秒
+}`,output:`剩餘庫存： 10`,pitfalls:["拿掉 `Lock`／`Unlock`：程式不會報錯，但結果每次可能不同，很難發現。","只在 `Ship` 上鎖、`Restock` 沒有上鎖：一樣會 race condition。","忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。","`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。","`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。"]},{id:`context`,title:`context：取消與逾時`,source:`額外補充（Go Tour 沒有這一頁）；go-basics/context/main.go`,date:`2026-12-18`,tags:[`concurrency`,`context`,`timeout`,`api`],summary:"`context` 是可以一路傳下去的「取消訊號」：時間到了或使用者離開了，就通知底下正在跑的工作停下來。寫 API 一定會用到。範例自己用 `select` 監聽取消訊號是為了看懂原理，實務上通常把 `ctx` 傳給別人寫好的 function（例如 `db.QueryContext`），由它們處理取消。",points:["**`context.WithTimeout(起點, 1*time.Second)`**：包一層「1 秒後自動取消」，回傳 `ctx` 和 `cancel`。","**`ctx.Done()`** 是一個 channel，取消時會收到訊號；**`ctx.Err()`** 是取消原因，逾時是 `context deadline exceeded`。","**起點**：練習時用 `context.Background()`（空白的 context）；寫 API 時用 `r.Context()`，使用者關掉頁面或斷線時會自動取消。","**父子關係**：`WithTimeout(父, 時間)` 括號裡的第一個參數是父，回傳的 `ctx` 是子。記法：`With...(父, ...)` 回傳的是子。","**父取消，子一定跟著取消**：從 `r.Context()` 長出來的 `ctx`，使用者 0.5 秒就離開，`ctx` 也在 0.5 秒取消，不用等到逾時。**子取消（逾時或自己 `cancel()`），父不受影響**。","**`WithCancel`**：沒有時間限制，呼叫 `cancel()` 的那一刻才取消。取消原因看 `ctx.Err()`：主動取消是 `context canceled`，逾時是 `context deadline exceeded`。","**`WithTimeout` 的時間參數必填，沒有預設值**。不想設時間上限就直接用 `ctx := r.Context()`，但底層卡住時，請求會一直等到使用者離開。","**慣例**：`ctx context.Context` 放在 function 的第一個參數，一層一層往下傳，取消訊號才能傳到最底層真正在等待的地方。","前端類比：像 `fetch` 搭配 `AbortController`，時間到或元件 unmount 時 `abort()`。"],sections:[{title:`defer cancel() 是收尾，不是逾時`,items:["超過時間的取消是 `WithTimeout` 自己做的，跟 `cancel()` 無關。","`defer cancel()`：function 結束時一定呼叫 `cancel()`。0.3 秒就查完的話，0.3 秒就收掉計時器，不用白白等到 1 秒。","已經逾時取消後，再呼叫一次 `cancel()` 也沒問題。","類比 JS：`setTimeout` 之後提早完成就 `clearTimeout(timer)`；Go 用 `defer` 包起來，從哪個 `return` 離開都不會漏掉。","`WithTimeout` 之後一定要接 `defer cancel()`，`go vet` 也會檢查。","漏寫的影響：`WithTimeout` 的計時器到時間會自己釋放，所以只是**多留到逾時為止**；`WithCancel` 沒有計時器，漏了會留到父被取消或程式結束。不用去判斷，一律寫 `defer cancel()`。"]},{title:`父子 context：誰取消誰`,items:["`r.Context()` 是 HTTP server 為每個請求建好的**父**：使用者斷線、請求處理完時，由 **server** 取消它。瀏覽器不會呼叫你的 `cancel`，你也拿不到父的 `cancel`。","你拿得到 `cancel` 的，只有自己用 `WithTimeout` / `WithCancel` 建出來的子。","`context.Background()` 是空白的起點，永遠不會被取消，**只在最外層用**：練習時的 `main`。寫 API 的起點是現成的 `r.Context()`。","**收到 `ctx` 就原封不動往下傳，不要自己另外建**。常見原因是中間某個 function 一開始沒有 `ctx` 參數，隨手補一個 `context.Background()` 讓它能編譯：不會報錯，但取消訊號就在這一層被切斷。","寫法固定：參數名稱慣例叫 `ctx`，型別是 `context.Context`（`套件名.型別名`），放在第一個參數。"]},{title:`WithCancel：主動取消`,items:["`ctx, cancel := context.WithCancel(父)`：呼叫 `cancel()` 的那一刻才取消，用在「有事件發生就停止」的情況（例如使用者按了取消）。","這裡的 `cancel()` 是真的在取消；`WithTimeout` 後面的 `defer cancel()` 則是收尾。","前端類比：`controller.abort()`；`WithTimeout` 則像 `setTimeout(() => controller.abort(), 1000)`。"]},{title:`實作：多倉庫查詢加上逾時（go-basics/context/main.go）`,items:[`情境：同時查三個倉庫，整體最多等 1 秒，超過的就放棄。倉庫A 0.2 秒、倉庫B 0.5 秒、倉庫C 3 秒。`,"三個 goroutine **共用同一個 `ctx`**，`ctx` 放第一個參數，原封不動傳進去。","每個 goroutine 用 `select` 同時等「工作完成」和 `ctx.Done()`。**不管走哪個 case，都要送出一筆 `Result`**，主程式收三次才對得上。","被取消時送 `Result{Name: name, Err: ctx.Err()}`。**不能寫 `Err: nil`**：接收端會當成成功，倉庫C 會顯示「庫存 0」，程式不報錯，但結果是錯的。","接收端用 `errors.Is(r.Err, context.DeadlineExceeded)` 判斷是不是逾時。`context.DeadlineExceeded` 是 `context` 套件預先定義好的錯誤，跟自己定義的 sentinel error 是同一種東西。","整體約 1 秒就結束，不是 3 秒：1 秒時倉庫C 的 `select` 走 `ctx.Done()`，立刻送出錯誤並結束，不用等滿 3 秒，也沒有 goroutine 繼續占資源。",`輸出順序是完成順序。這個範例三個倉庫的完成時間差距夠大（0.2、0.5、1 秒），順序才穩定；時間接近時不要依賴順序。`]}],code:`// 模擬查詢 ERP 庫存：要花 2 秒
 // 實務上不用自己寫 select，把 ctx 傳給 db.QueryContext 等 function 即可
 func queryERP(ctx context.Context, code string) (int, error) {
 	select {
@@ -2354,6 +2354,22 @@ func queryERP(ctx context.Context, code string) (int, error) {
 // 慣例：ctx 放第一個參數，一路往下傳
 func getStock(ctx context.Context, code string) (int, error) {
 	return queryERP(ctx, code)
+}
+
+type Result struct {
+	Name  string
+	Stock int
+	Err   error
+}
+
+// delay 是這個倉庫要花的時間。成功或被取消，都要送出一筆 Result
+func queryWarehouse(ctx context.Context, name string, stock int, delay time.Duration, ch chan Result) {
+	select {
+	case <-time.After(delay):
+		ch <- Result{Name: name, Stock: stock}
+	case <-ctx.Done():
+		ch <- Result{Name: name, Err: ctx.Err()}
+	}
 }
 
 // 寫 API 時：用 r.Context() 當起點，使用者離開也會取消
@@ -2370,17 +2386,50 @@ func stockHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	// 練習時：用 context.Background() 當起點
+	// 1. WithTimeout：時間到自動取消。練習時用 context.Background() 當起點
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 	defer cancel() // 收尾：function 結束時收掉計時器
 
 	stock, err := getStock(ctx, "T-001")
 	if err != nil {
 		fmt.Println("查詢失敗：", err)
-		return
+	} else {
+		fmt.Println("庫存：", stock)
 	}
-	fmt.Println("庫存：", stock)
-}`,output:`查詢失敗： context deadline exceeded`,pitfalls:["以為 `defer cancel()` 是「超過時間才取消」：它是收尾，逾時是 `WithTimeout` 自己處理的。","忘了 `defer cancel()`：提早完成時計時器不會收掉，`go vet` 會警告。","寫 API 時用 `context.Background()` 當起點：使用者離開了，查詢還是繼續跑。","中間某一層沒有傳 `ctx`、自己改用 `context.Background()`：底下就收不到取消訊號。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
+
+	// 2. WithCancel：沒有時間限制，呼叫 cancel() 才取消
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	defer cancel2()
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		cancel2() // 0.5 秒後有人主動取消
+	}()
+
+	_, err = getStock(ctx2, "T-001")
+	fmt.Println("查詢失敗：", err)
+
+	// 3. 多個 goroutine 共用同一個 ctx：逾時的那個自己停下來
+	ctx3, cancel3 := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel3()
+	ch := make(chan Result)
+	go queryWarehouse(ctx3, "倉庫A", 5, 200*time.Millisecond, ch)
+	go queryWarehouse(ctx3, "倉庫B", 12, 500*time.Millisecond, ch)
+	go queryWarehouse(ctx3, "倉庫C", 8, 3*time.Second, ch)
+	for range 3 {
+		r := <-ch // 每筆各自處理，不要 return
+		if errors.Is(r.Err, context.DeadlineExceeded) {
+			fmt.Println(r.Name, "逾時")
+		} else if r.Err != nil {
+			fmt.Println("系統錯誤")
+		} else {
+			fmt.Println(r.Name, "庫存", r.Stock)
+		}
+	}
+}`,output:`查詢失敗： context deadline exceeded
+查詢失敗： context canceled
+倉庫A 庫存 5
+倉庫B 庫存 12
+倉庫C 逾時`,pitfalls:["以為 `defer cancel()` 是「超過時間才取消」：它是收尾，逾時是 `WithTimeout` 自己處理的。","忘了 `defer cancel()`：提早完成時計時器不會收掉，`go vet` 會警告。","寫 API 時用 `context.Background()` 當起點：使用者離開了，查詢還是繼續跑。","中間某一層沒有傳 `ctx`、自己改用 `context.Background()`：底下就收不到取消訊號。",`以為子逾時會讓父一起取消：不會，取消只會從父傳給子。`,"`WithTimeout` 少寫時間參數：編譯錯誤，沒有預設值；改成不設上限（直接用 `r.Context()`）則底層卡住時會一直等。","以為父的 `cancel` 是瀏覽器呼叫的：是 HTTP server 偵測到斷線後取消，而且你拿不到父的 `cancel`。","被取消的分支送出 `Err: nil`：接收端把取消當成成功，顯示預設值（例如庫存 0），不報錯但結果錯誤。","goroutine 只在成功時送出結果、被取消時直接 `return`：主程式少收一筆，永遠等不到，出現 deadlock。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
 t = (1, 2, 3)
 print('Tuple:', t)
 
