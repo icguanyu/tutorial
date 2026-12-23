@@ -2196,7 +2196,7 @@ func main() {
 -1
 3
 true
-[T-001 T-002 T-003] [3 8 12]`,pitfalls:["把含有 slice 欄位的 struct 傳給 `[T comparable]` 的 function 會編譯錯誤，因為它不能用 `==`。","generic struct 使用時忘了寫 `[Tire]`：struct 不會自動判斷 `T`，只有 function 會。","`slices` 是套件要 import；`slices.Sort` 會直接修改原本的 slice，不是回傳新的。"]},{id:`goroutine-channel`,title:`Concurrency：goroutine、channel 與 select`,source:`Go Tour concurrency/1–6`,date:`2026-12-18`,tags:[`concurrency`,`goroutine`,`channel`,`select`],summary:"`go` 讓 function 在背景同時執行（goroutine），channel 負責把結果傳回來。寫 API 時同時查多個來源、設定逾時都會用到。對應 Go Tour concurrency/1–6。",points:["**goroutine**：在 function 呼叫前面加 `go`，它就在背景執行，`main` 不會等它。`main` 結束時，所有 goroutine 會被直接中止。","**channel**：goroutine 之間傳資料的管道。`ch := make(chan StockResult)` 建立，`ch <- v` 送出，`v := <-ch` 接收。","**送和接會互相等待**：沒人接，送的一方會卡住；沒人送，接的一方會卡住。所有 goroutine 都卡住時會出現 `deadlock`。","**送幾次就接幾次**：啟動 3 個 goroutine 就接 3 次，常用 `for range codes` 控制次數。","**先完成的先接到**：接到的順序不固定，所以結果要帶 `Code`，收進 map 再用 key 取，不要靠順序。","前端類比：像同時發出多個 `fetch`，再用 `Promise.all` 收結果；但 Go 沒有 `await`，是用 `<-ch` 等待。"],sections:[{title:`buffered channel（暫存區）`,items:["`make(chan string, 2)`：有 2 格暫存區，暫存區沒滿時，送的一方放進去就能離開，不用等人接。","接收方式一樣是 `<-ch`，從暫存區依序拿出來。",`全部都會接收時，有沒有暫存區結果一樣。`,`有差的情況：**只接一部分**（例如只要最快的那個）。沒有暫存區時，其他 goroutine 送不出去，會永遠卡住（goroutine leak）；有足夠暫存區，它們放進去就結束了。`,`實務上不常用，大部分情況用一般 channel 即可。`]},{title:`range 與 close`,items:["不知道會送幾筆時，送的一方送完呼叫 `close(ch)`，接的一方用 `for v := range ch` 一直接，直到 channel 被關閉。",`**只有送的一方可以 close**，接的一方不要 close。`,"沒有 close 的話，`range` 會一直等下一筆，最後變成 deadlock。"]},{title:`select：同時等多個 channel`,items:["`select` 會等其中一個 `case` 可以執行，**誰先準備好就執行誰**，只執行一個。","`case <-time.After(1 * time.Second)`：超過時間就走這條，用來設定逾時。","加上 `default`：所有 case 都還沒準備好時，直接執行 `default`，不等待。",`實務用途：同時查 ERP 和 MES 用先回來的結果、外部 API 太慢就回傳逾時錯誤。`,"實務上取消和逾時通常會用 `context`（尚未學）。"]}],code:`type StockResult struct {
+[T-001 T-002 T-003] [3 8 12]`,pitfalls:["把含有 slice 欄位的 struct 傳給 `[T comparable]` 的 function 會編譯錯誤，因為它不能用 `==`。","generic struct 使用時忘了寫 `[Tire]`：struct 不會自動判斷 `T`，只有 function 會。","`slices` 是套件要 import；`slices.Sort` 會直接修改原本的 slice，不是回傳新的。"]},{id:`goroutine-channel`,title:`Concurrency：goroutine、channel 與 select`,source:`Go Tour concurrency/1–6；go-basics/ch/main.go（channel 傳錯誤練習）`,date:`2026-12-18`,tags:[`concurrency`,`goroutine`,`channel`,`select`,`error`],summary:"`go` 讓 function 在背景同時執行（goroutine），channel 負責把結果傳回來。寫 API 時同時查多個來源、設定逾時都會用到。對應 Go Tour concurrency/1–6。",points:["**goroutine**：在 function 呼叫前面加 `go`，它就在背景執行，`main` 不會等它。`main` 結束時，所有 goroutine 會被直接中止。","**channel**：goroutine 之間傳資料的管道。`ch := make(chan StockResult)` 建立，`ch <- v` 送出，`v := <-ch` 接收。","**送和接會互相等待**：沒人接，送的一方會卡住；沒人送，接的一方會卡住。所有 goroutine 都卡住時會出現 `deadlock`。","**送幾次就接幾次**：啟動 3 個 goroutine 就接 3 次，常用 `for range codes` 控制次數。","**先完成的先接到**：接到的順序不固定，所以結果要帶 `Code`，收進 map 再用 key 取，不要靠順序。","前端類比：像同時發出多個 `fetch`，再用 `Promise.all` 收結果；但 Go 沒有 `await`，是用 `<-ch` 等待。"],sections:[{title:`buffered channel（暫存區）`,items:["`make(chan string, 2)`：有 2 格暫存區，暫存區沒滿時，送的一方放進去就能離開，不用等人接。","接收方式一樣是 `<-ch`，從暫存區依序拿出來。",`全部都會接收時，有沒有暫存區結果一樣。`,`有差的情況：**只接一部分**（例如只要最快的那個）。沒有暫存區時，其他 goroutine 送不出去，會永遠卡住（goroutine leak）；有足夠暫存區，它們放進去就結束了。`,`實務上不常用，大部分情況用一般 channel 即可。`]},{title:`range 與 close`,items:["不知道會送幾筆時，送的一方送完呼叫 `close(ch)`，接的一方用 `for v := range ch` 一直接，直到 channel 被關閉。",`**只有送的一方可以 close**，接的一方不要 close。`,"沒有 close 的話，`range` 會一直等下一筆，最後變成 deadlock。"]},{title:`select：同時等多個 channel`,items:["`select` 會等其中一個 `case` 可以執行，**誰先準備好就執行誰**，只執行一個。","`case <-time.After(1 * time.Second)`：超過時間就走這條，用來設定逾時。","加上 `default`：所有 case 都還沒準備好時，直接執行 `default`，不等待。",`實務用途：同時查 ERP 和 MES 用先回來的結果、外部 API 太慢就回傳逾時錯誤。`,"實務上取消和逾時通常會用 `context`（尚未學）。"]},{title:`channel 傳錯誤：把資料和 error 包成 struct`,items:["goroutine 沒辦法像一般 function 那樣 `return` error 給呼叫端，所以**錯誤要跟資料一起放進 channel**。","定義 `type Result struct { Name string; Stock int; Err error }`：成功時 `Err` 是 `nil`，失敗時 `Stock` 是 0。","不用 `chan string`：把錯誤寫成文字，接收端只能比對字串，`errors.Is` 就用不了。","不另開 `chan error`：資料和錯誤分在兩條管道，收到錯誤時不知道是哪一筆的，配對會亂掉。","**成功或失敗都要送出一筆**：失敗的分支也要 `ch <- r`，接收端才會剛好收到 N 筆。","接收端用 `if / else if / else` 分別處理每一筆，**不要 `return`**。這是在迴圈裡處理多筆各自獨立的結果，一筆失敗不該丟掉其他筆（和「單次呼叫遇到錯誤就 early return」不同）。","判斷錯誤種類用 `errors.Is(r.Err, ErrOffline)`，不靠文字；建立錯誤時要用 `%w` 包住 sentinel error。","送出的順序是完成順序，所以結果要帶 `Name`，要固定順序顯示時，收進 map 再依名單輸出。"]}],code:`type StockResult struct {
 	Code  string
 	Stock int
 }
@@ -2213,6 +2213,26 @@ func loadOrders(ch chan string) {
 		ch <- no
 	}
 	close(ch)
+}
+
+var ErrOffline = errors.New("倉庫離線")
+
+// 資料和 error 包成一個 struct，成功時 Err 是 nil
+type Result struct {
+	Name  string
+	Stock int
+	Err   error
+}
+
+// 成功或失敗都要送出一筆，接收端才收得到固定的次數
+func queryWarehouse(name string, stock int, ch chan Result) {
+	var r Result
+	if name == "倉庫C" {
+		r = Result{Name: name, Err: fmt.Errorf("%w", ErrOffline)}
+	} else {
+		r = Result{Name: name, Stock: stock}
+	}
+	ch <- r
 }
 
 func query(source string, d time.Duration, ch chan string) {
@@ -2251,10 +2271,35 @@ func main() {
 	case <-time.After(1 * time.Second):
 		fmt.Println("逾時")
 	}
+
+	// 4. channel 傳錯誤：結果和 error 包成 struct 一起送
+	wh := make(chan Result)
+	names := []string{"倉庫A", "倉庫B", "倉庫C"}
+	stocks := []int{5, 12, 0}
+	for i, name := range names {
+		go queryWarehouse(name, stocks[i], wh)
+	}
+	msgByName := make(map[string]string)
+	for range names {
+		r := <-wh // 每筆結果各自處理，不要在這裡 return
+		if errors.Is(r.Err, ErrOffline) {
+			msgByName[r.Name] = "離線，請稍後再試"
+		} else if r.Err != nil {
+			msgByName[r.Name] = "系統錯誤"
+		} else {
+			msgByName[r.Name] = fmt.Sprintf("庫存 %d", r.Stock)
+		}
+	}
+	for _, name := range names {
+		fmt.Println(name, msgByName[name])
+	}
 }`,output:`10 20 30
 處理 WO-001
 處理 WO-002
-使用 ERP 的結果`,pitfalls:["`go checkStock(...)` 之後沒有 `<-ch`，`main` 直接結束，goroutine 的結果全部看不到。","接收次數比送出次數多：多出來的 `<-ch` 永遠等不到，出現 `fatal error: all goroutines are asleep - deadlock!`。","用 `a := <-ch`、`b := <-ch` 並假設 `a` 是 T-001：順序不固定，要靠結果裡的 `Code` 判斷。","接收端呼叫 `close`，或 close 之後還送資料：會 panic。"]},{id:`mutex-waitgroup`,title:`Concurrency：sync.Mutex 與 sync.WaitGroup`,source:`Go Tour concurrency/9（WaitGroup 為額外補充）`,date:`2026-12-18`,tags:[`concurrency`,`mutex`,`waitgroup`,`sync`],summary:"多個 goroutine 修改同一份資料要用 `sync.Mutex` 上鎖；不需要回傳結果、只需要「等全部做完」時用 `sync.WaitGroup`。對應 Go Tour concurrency/9，WaitGroup 不在 Go Tour 裡。",points:[`**race condition**：多個 goroutine 同時讀寫同一個變數，結果會錯。例如 1000 個 goroutine 各扣 1 次庫存，最後不一定是 0。`,"**Mutex**：`mu.Lock()` 上鎖，同一時間只有一個 goroutine 能進去；`mu.Unlock()` 解鎖。常寫成 `defer mu.Unlock()`，避免忘記。","**只要有任何一個 method 會修改資料**，所有讀寫那份資料的地方都要上鎖（例如 `Ship` 和 `Restock` 都要）。","struct 裡有 `sync.Mutex`，method 要用 pointer receiver（`*Inventory`），不然複製出來的是另一把鎖。","**WaitGroup** 是計數器：`wg.Add(1)` 加 1、`wg.Done()` 減 1、`wg.Wait()` 等到歸零。","前端類比：WaitGroup 類似 `Promise.all` 只等全部完成、不拿結果；要拿結果用 channel。"],sections:[{title:`wg.Go（Go 1.25 以上）`,items:["`wg.Go(inv.Ship)` 等於 `wg.Add(1)` + `go func() { defer wg.Done(); inv.Ship() }()`，自動處理 Add 和 Done。","傳的是 function 本身，**不要加 `()`**。","只接受沒有參數、沒有回傳值的 function；需要參數就包一層：`wg.Go(func() { inv.Restock(10) })`。","公司專案要先看 `go.mod` 的 Go 版本，低於 1.25 只能用 `Add`／`Done`。"]},{title:`WaitGroup 和 channel 怎麼選`,items:[`**需要 goroutine 回傳結果**（例如查庫存）：用 channel。`,`**只需要等全部做完**（例如批次出貨、批次寫入）：用 WaitGroup。`,"兩者可以一起用：WaitGroup 等全部完成後 `close(ch)`。"]}],code:`type Inventory struct {
+使用 ERP 的結果
+倉庫A 庫存 5
+倉庫B 庫存 12
+倉庫C 離線，請稍後再試`,pitfalls:["`go checkStock(...)` 之後沒有 `<-ch`，`main` 直接結束，goroutine 的結果全部看不到。","接收次數比送出次數多：多出來的 `<-ch` 永遠等不到，出現 `fatal error: all goroutines are asleep - deadlock!`。","用 `a := <-ch`、`b := <-ch` 並假設 `a` 是 T-001：順序不固定，要靠結果裡的 `Code` 判斷。","接收端呼叫 `close`，或 close 之後還送資料：會 panic。","失敗的分支漏了 `ch <-`：接收端少收一筆，永遠等不到，出現 deadlock。","接收迴圈裡遇到錯誤就 `return`：先到的錯誤會讓後面的結果全部被丟掉，程式不報錯但結果不完整（比 deadlock 更難發現）。"]},{id:`mutex-waitgroup`,title:`Concurrency：sync.Mutex 與 sync.WaitGroup`,source:`Go Tour concurrency/9（WaitGroup 為額外補充）`,date:`2026-12-18`,tags:[`concurrency`,`mutex`,`waitgroup`,`sync`],summary:"多個 goroutine 修改同一份資料要用 `sync.Mutex` 上鎖；不需要回傳結果、只需要「等全部做完」時用 `sync.WaitGroup`。對應 Go Tour concurrency/9，WaitGroup 不在 Go Tour 裡。",points:[`**race condition**：多個 goroutine 同時讀寫同一個變數，結果會錯。例如 1000 個 goroutine 各扣 1 次庫存，最後不一定是 0。`,"**Mutex**：`mu.Lock()` 上鎖，同一時間只有一個 goroutine 能進去；`mu.Unlock()` 解鎖。常寫成 `defer mu.Unlock()`，避免忘記。","**只要有任何一個 method 會修改資料**，所有讀寫那份資料的地方都要上鎖（例如 `Ship` 和 `Restock` 都要）。","struct 裡有 `sync.Mutex`，method 要用 pointer receiver（`*Inventory`），不然複製出來的是另一把鎖。","**WaitGroup** 是計數器：`wg.Add(1)` 加 1、`wg.Done()` 減 1、`wg.Wait()` 等到歸零。","前端類比：WaitGroup 類似 `Promise.all` 只等全部完成、不拿結果；要拿結果用 channel。"],sections:[{title:`wg.Go（Go 1.25 以上）`,items:["`wg.Go(inv.Ship)` 等於 `wg.Add(1)` + `go func() { defer wg.Done(); inv.Ship() }()`，自動處理 Add 和 Done。","傳的是 function 本身，**不要加 `()`**。","只接受沒有參數、沒有回傳值的 function；需要參數就包一層：`wg.Go(func() { inv.Restock(10) })`。","公司專案要先看 `go.mod` 的 Go 版本，低於 1.25 只能用 `Add`／`Done`。"]},{title:`WaitGroup 和 channel 怎麼選`,items:[`**需要 goroutine 回傳結果**（例如查庫存）：用 channel。`,`**只需要等全部做完**（例如批次出貨、批次寫入）：用 WaitGroup。`,"兩者可以一起用：WaitGroup 等全部完成後 `close(ch)`。"]}],code:`type Inventory struct {
 	mu    sync.Mutex
 	stock int
 }
@@ -2295,7 +2340,47 @@ func main() {
 
 	wg.Wait() // 等計數器歸零
 	fmt.Println("剩餘庫存：", inv.stock)
-}`,output:`剩餘庫存： 10`,pitfalls:["拿掉 `Lock`／`Unlock`：程式不會報錯，但結果每次可能不同，很難發現。","只在 `Ship` 上鎖、`Restock` 沒有上鎖：一樣會 race condition。","忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。","`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。","`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
+}`,output:`剩餘庫存： 10`,pitfalls:["拿掉 `Lock`／`Unlock`：程式不會報錯，但結果每次可能不同，很難發現。","只在 `Ship` 上鎖、`Restock` 沒有上鎖：一樣會 race condition。","忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。","`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。","`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。"]},{id:`context`,title:`context：取消與逾時`,source:`額外補充（Go Tour 沒有這一頁）`,date:`2026-12-18`,tags:[`concurrency`,`context`,`timeout`,`api`],summary:"`context` 是可以一路傳下去的「取消訊號」：時間到了或使用者離開了，就通知底下正在跑的工作停下來。寫 API 一定會用到。範例自己用 `select` 監聽取消訊號是為了看懂原理，實務上通常把 `ctx` 傳給別人寫好的 function（例如 `db.QueryContext`），由它們處理取消。",points:["**`context.WithTimeout(起點, 1*time.Second)`**：包一層「1 秒後自動取消」，回傳 `ctx` 和 `cancel`。","**`ctx.Done()`** 是一個 channel，取消時會收到訊號；**`ctx.Err()`** 是取消原因，逾時是 `context deadline exceeded`。","**起點**：練習時用 `context.Background()`（空白的 context）；寫 API 時用 `r.Context()`，使用者關掉頁面或斷線時會自動取消。","**外層取消，裡面跟著取消**：從 `r.Context()` 包出來的 `ctx`，使用者 0.5 秒就離開，`ctx` 也在 0.5 秒取消，不用等到逾時。","**慣例**：`ctx context.Context` 放在 function 的第一個參數，一層一層往下傳，取消訊號才能傳到最底層真正在等待的地方。","前端類比：像 `fetch` 搭配 `AbortController`，時間到或元件 unmount 時 `abort()`。"],sections:[{title:`defer cancel() 是收尾，不是逾時`,items:["超過時間的取消是 `WithTimeout` 自己做的，跟 `cancel()` 無關。","`defer cancel()`：function 結束時一定呼叫 `cancel()`。0.3 秒就查完的話，0.3 秒就收掉計時器，不用白白等到 1 秒。","已經逾時取消後，再呼叫一次 `cancel()` 也沒問題。","類比 JS：`setTimeout` 之後提早完成就 `clearTimeout(timer)`；Go 用 `defer` 包起來，從哪個 `return` 離開都不會漏掉。","`WithTimeout` 之後一定要接 `defer cancel()`，`go vet` 也會檢查。"]}],code:`// 模擬查詢 ERP 庫存：要花 2 秒
+// 實務上不用自己寫 select，把 ctx 傳給 db.QueryContext 等 function 即可
+func queryERP(ctx context.Context, code string) (int, error) {
+	select {
+	case <-time.After(2 * time.Second):
+		return 30, nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+
+// 慣例：ctx 放第一個參數，一路往下傳
+func getStock(ctx context.Context, code string) (int, error) {
+	return queryERP(ctx, code)
+}
+
+// 寫 API 時：用 r.Context() 當起點，使用者離開也會取消
+func stockHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
+	defer cancel()
+
+	stock, err := getStock(ctx, "T-001")
+	if err != nil {
+		http.Error(w, "查詢逾時", http.StatusGatewayTimeout)
+		return
+	}
+	fmt.Fprintf(w, "庫存：%d", stock)
+}
+
+func main() {
+	// 練習時：用 context.Background() 當起點
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel() // 收尾：function 結束時收掉計時器
+
+	stock, err := getStock(ctx, "T-001")
+	if err != nil {
+		fmt.Println("查詢失敗：", err)
+		return
+	}
+	fmt.Println("庫存：", stock)
+}`,output:`查詢失敗： context deadline exceeded`,pitfalls:["以為 `defer cancel()` 是「超過時間才取消」：它是收尾，逾時是 `WithTimeout` 自己處理的。","忘了 `defer cancel()`：提早完成時計時器不會收掉，`go vet` 會警告。","寫 API 時用 `context.Background()` 當起點：使用者離開了，查詢還是繼續跑。","中間某一層沒有傳 `ctx`、自己改用 `context.Background()`：底下就收不到取消訊號。"]}],reference:{title:`fmt 格式化速查`,columns:[`動詞`,`用途`,`範例`],rows:[["`%d`",`整數`,'`fmt.Printf("%d", 42) → 42`'],["`%f / %.2f`",`浮點數 / 指定小數位`,'`fmt.Printf("%.2f", 3.14159) → 3.14`'],["`%s`",`字串`,'`fmt.Printf("%s", "Go") → Go`'],["`%t`",`布林`,'`fmt.Printf("%t", true) → true`'],["`%c`",`字元（rune）`,`\`fmt.Printf("%c", 'a') → a\``],["`%p`",`指標位址`,'`fmt.Printf("%p", &x) → 0xc000…`'],["`%v`",`任何值的預設格式`,'`fmt.Printf("%v", x)`'],["`%T`",`印出型別`,'`fmt.Printf("%T", 3.14) → float64`'],["`\\n`",`換行（Printf 不會自動換行）`,'`fmt.Printf("hi\\n")`']]}},ml={language:`python`,name:`Python`,color:`#3572a5`,repo:`python-training/`,lessons:[{id:`start`,title:`Hello, Python — 第一支程式`,source:`start.py`,date:`2026-09-16`,tags:[`基礎`],summary:"一行 `print()` 就是一支完整的 Python 程式。",points:["Python 是直譯式語言，不需要 `main` 函式，檔案從上到下依序執行。","執行方式：`python start.py`。","`print()` 輸出後會**自動換行**。","`#` 開頭是單行註解。"],code:`print("hello world")`,output:`hello world`,pitfalls:["Python 用**縮排**代表程式區塊（Go / JS 用大括號），縮排不一致會直接 `IndentationError`。"]},{id:`datatype`,title:`資料型別總覽`,source:`datatype.py`,date:`2026-09-16`,tags:[`基礎`,`型別`,`容器`],summary:`四種內建容器：Tuple、List、Set、Dictionary，以及變數。`,points:["變數**不用宣告型別**，直接 `x = 5`，型別由值決定（動態型別）。","`(1, 2, 3)` **Tuple**：有序、不可修改。","`[1, 2, 3]` **List**：有序、可修改。","`{1, 2, 3}` **Set**：無序、不重複。","`{'a': 1}` **Dictionary**：鍵值對（key-value）。","`print('Tuple:', t)` 多個參數會以空格分隔輸出。"],code:`# Tuple 範例
 t = (1, 2, 3)
 print('Tuple:', t)
 
