@@ -1727,9 +1727,9 @@ func main() {
     {
       id: "goroutine-channel",
       title: "Concurrency：goroutine、channel 與 select",
-      source: "Go Tour concurrency/1–6",
+      source: "Go Tour concurrency/1–6；go-basics/ch/main.go（channel 傳錯誤練習）",
       date: "2026-12-18",
-      tags: ["concurrency", "goroutine", "channel", "select"],
+      tags: ["concurrency", "goroutine", "channel", "select", "error"],
       summary: "`go` 讓 function 在背景同時執行（goroutine），channel 負責把結果傳回來。寫 API 時同時查多個來源、設定逾時都會用到。對應 Go Tour concurrency/1–6。",
       points: [
         "**goroutine**：在 function 呼叫前面加 `go`，它就在背景執行，`main` 不會等它。`main` 結束時，所有 goroutine 會被直接中止。",
@@ -1768,6 +1768,19 @@ func main() {
             "實務上取消和逾時通常會用 `context`（尚未學）。",
           ],
         },
+        {
+          title: "channel 傳錯誤：把資料和 error 包成 struct",
+          items: [
+            "goroutine 沒辦法像一般 function 那樣 `return` error 給呼叫端，所以**錯誤要跟資料一起放進 channel**。",
+            "定義 `type Result struct { Name string; Stock int; Err error }`：成功時 `Err` 是 `nil`，失敗時 `Stock` 是 0。",
+            "不用 `chan string`：把錯誤寫成文字，接收端只能比對字串，`errors.Is` 就用不了。",
+            "不另開 `chan error`：資料和錯誤分在兩條管道，收到錯誤時不知道是哪一筆的，配對會亂掉。",
+            "**成功或失敗都要送出一筆**：失敗的分支也要 `ch <- r`，接收端才會剛好收到 N 筆。",
+            "接收端用 `if / else if / else` 分別處理每一筆，**不要 `return`**。這是在迴圈裡處理多筆各自獨立的結果，一筆失敗不該丟掉其他筆（和「單次呼叫遇到錯誤就 early return」不同）。",
+            "判斷錯誤種類用 `errors.Is(r.Err, ErrOffline)`，不靠文字；建立錯誤時要用 `%w` 包住 sentinel error。",
+            "送出的順序是完成順序，所以結果要帶 `Name`，要固定順序顯示時，收進 map 再依名單輸出。",
+          ],
+        },
       ],
       code: `type StockResult struct {
 	Code  string
@@ -1786,6 +1799,26 @@ func loadOrders(ch chan string) {
 		ch <- no
 	}
 	close(ch)
+}
+
+var ErrOffline = errors.New("倉庫離線")
+
+// 資料和 error 包成一個 struct，成功時 Err 是 nil
+type Result struct {
+	Name  string
+	Stock int
+	Err   error
+}
+
+// 成功或失敗都要送出一筆，接收端才收得到固定的次數
+func queryWarehouse(name string, stock int, ch chan Result) {
+	var r Result
+	if name == "倉庫C" {
+		r = Result{Name: name, Err: fmt.Errorf("%w", ErrOffline)}
+	} else {
+		r = Result{Name: name, Stock: stock}
+	}
+	ch <- r
 }
 
 func query(source string, d time.Duration, ch chan string) {
@@ -1824,13 +1857,37 @@ func main() {
 	case <-time.After(1 * time.Second):
 		fmt.Println("逾時")
 	}
+
+	// 4. channel 傳錯誤：結果和 error 包成 struct 一起送
+	wh := make(chan Result)
+	names := []string{"倉庫A", "倉庫B", "倉庫C"}
+	stocks := []int{5, 12, 0}
+	for i, name := range names {
+		go queryWarehouse(name, stocks[i], wh)
+	}
+	msgByName := make(map[string]string)
+	for range names {
+		r := <-wh // 每筆結果各自處理，不要在這裡 return
+		if errors.Is(r.Err, ErrOffline) {
+			msgByName[r.Name] = "離線，請稍後再試"
+		} else if r.Err != nil {
+			msgByName[r.Name] = "系統錯誤"
+		} else {
+			msgByName[r.Name] = fmt.Sprintf("庫存 %d", r.Stock)
+		}
+	}
+	for _, name := range names {
+		fmt.Println(name, msgByName[name])
+	}
 }`,
-      output: "10 20 30\n處理 WO-001\n處理 WO-002\n使用 ERP 的結果",
+      output: "10 20 30\n處理 WO-001\n處理 WO-002\n使用 ERP 的結果\n倉庫A 庫存 5\n倉庫B 庫存 12\n倉庫C 離線，請稍後再試",
       pitfalls: [
         "`go checkStock(...)` 之後沒有 `<-ch`，`main` 直接結束，goroutine 的結果全部看不到。",
         "接收次數比送出次數多：多出來的 `<-ch` 永遠等不到，出現 `fatal error: all goroutines are asleep - deadlock!`。",
         "用 `a := <-ch`、`b := <-ch` 並假設 `a` 是 T-001：順序不固定，要靠結果裡的 `Code` 判斷。",
         "接收端呼叫 `close`，或 close 之後還送資料：會 panic。",
+        "失敗的分支漏了 `ch <-`：接收端少收一筆，永遠等不到，出現 deadlock。",
+        "接收迴圈裡遇到錯誤就 `return`：先到的錯誤會讓後面的結果全部被丟掉，程式不報錯但結果不完整（比 deadlock 更難發現）。",
       ],
     },
     {
@@ -1916,6 +1973,82 @@ func main() {
         "忘了 `wg.Done()`：計數器不會歸零，`wg.Wait()` 一直等。練習程式會報 deadlock；API server 還有其他 goroutine 在跑，不會報錯，只會默默卡住。",
         "`wg.Add(1)` 寫在 goroutine 裡面：`wg.Wait()` 可能在 Add 之前就執行，提早結束。要寫在 `go` 之前，或直接用 `wg.Go`。",
         "`wg.Go(inv.Ship())`：加了 `()` 會先執行，傳進去的是回傳值，編譯錯誤。",
+      ],
+    },
+    {
+      id: "context",
+      title: "context：取消與逾時",
+      source: "額外補充（Go Tour 沒有這一頁）",
+      date: "2026-12-18",
+      tags: ["concurrency", "context", "timeout", "api"],
+      summary: "`context` 是可以一路傳下去的「取消訊號」：時間到了或使用者離開了，就通知底下正在跑的工作停下來。寫 API 一定會用到。範例自己用 `select` 監聽取消訊號是為了看懂原理，實務上通常把 `ctx` 傳給別人寫好的 function（例如 `db.QueryContext`），由它們處理取消。",
+      points: [
+        "**`context.WithTimeout(起點, 1*time.Second)`**：包一層「1 秒後自動取消」，回傳 `ctx` 和 `cancel`。",
+        "**`ctx.Done()`** 是一個 channel，取消時會收到訊號；**`ctx.Err()`** 是取消原因，逾時是 `context deadline exceeded`。",
+        "**起點**：練習時用 `context.Background()`（空白的 context）；寫 API 時用 `r.Context()`，使用者關掉頁面或斷線時會自動取消。",
+        "**外層取消，裡面跟著取消**：從 `r.Context()` 包出來的 `ctx`，使用者 0.5 秒就離開，`ctx` 也在 0.5 秒取消，不用等到逾時。",
+        "**慣例**：`ctx context.Context` 放在 function 的第一個參數，一層一層往下傳，取消訊號才能傳到最底層真正在等待的地方。",
+        "前端類比：像 `fetch` 搭配 `AbortController`，時間到或元件 unmount 時 `abort()`。",
+      ],
+      sections: [
+        {
+          title: "defer cancel() 是收尾，不是逾時",
+          items: [
+            "超過時間的取消是 `WithTimeout` 自己做的，跟 `cancel()` 無關。",
+            "`defer cancel()`：function 結束時一定呼叫 `cancel()`。0.3 秒就查完的話，0.3 秒就收掉計時器，不用白白等到 1 秒。",
+            "已經逾時取消後，再呼叫一次 `cancel()` 也沒問題。",
+            "類比 JS：`setTimeout` 之後提早完成就 `clearTimeout(timer)`；Go 用 `defer` 包起來，從哪個 `return` 離開都不會漏掉。",
+            "`WithTimeout` 之後一定要接 `defer cancel()`，`go vet` 也會檢查。",
+          ],
+        },
+      ],
+      code: `// 模擬查詢 ERP 庫存：要花 2 秒
+// 實務上不用自己寫 select，把 ctx 傳給 db.QueryContext 等 function 即可
+func queryERP(ctx context.Context, code string) (int, error) {
+	select {
+	case <-time.After(2 * time.Second):
+		return 30, nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+
+// 慣例：ctx 放第一個參數，一路往下傳
+func getStock(ctx context.Context, code string) (int, error) {
+	return queryERP(ctx, code)
+}
+
+// 寫 API 時：用 r.Context() 當起點，使用者離開也會取消
+func stockHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
+	defer cancel()
+
+	stock, err := getStock(ctx, "T-001")
+	if err != nil {
+		http.Error(w, "查詢逾時", http.StatusGatewayTimeout)
+		return
+	}
+	fmt.Fprintf(w, "庫存：%d", stock)
+}
+
+func main() {
+	// 練習時：用 context.Background() 當起點
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel() // 收尾：function 結束時收掉計時器
+
+	stock, err := getStock(ctx, "T-001")
+	if err != nil {
+		fmt.Println("查詢失敗：", err)
+		return
+	}
+	fmt.Println("庫存：", stock)
+}`,
+      output: "查詢失敗： context deadline exceeded",
+      pitfalls: [
+        "以為 `defer cancel()` 是「超過時間才取消」：它是收尾，逾時是 `WithTimeout` 自己處理的。",
+        "忘了 `defer cancel()`：提早完成時計時器不會收掉，`go vet` 會警告。",
+        "寫 API 時用 `context.Background()` 當起點：使用者離開了，查詢還是繼續跑。",
+        "中間某一層沒有傳 `ctx`、自己改用 `context.Background()`：底下就收不到取消訊號。",
       ],
     },
   ],
