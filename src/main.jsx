@@ -8,6 +8,7 @@ import { reactNotes } from "./pages/notes/data/react";
 import { reactPreviews } from "./pages/notes/data/react-previews";
 import { goNotes } from "./pages/notes/data/go";
 import { pythonNotes } from "./pages/notes/data/python";
+import { sqlNotes } from "./pages/notes/data/sql";
 import { CartProvider } from "./context/CartContext";
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element not found");
@@ -22,6 +23,7 @@ createRoot(root).render(
         <NavLink to="/react">React 筆記</NavLink>
         <NavLink to="/go">Go 筆記</NavLink>
         <NavLink to="/python">Python 筆記</NavLink>
+        <NavLink to="/sql">SQL 筆記</NavLink>
       </nav>
       <Routes>
         <Route path="/" element={<Navigate to="/react" replace />} />
@@ -31,6 +33,7 @@ createRoot(root).render(
         />
         <Route path="/go" element={<NotesPage key="go" config={goNotes} />} />
         <Route path="/python" element={<NotesPage key="python" config={pythonNotes} />} />
+        <Route path="/sql" element={<NotesPage key="sql" config={sqlNotes} />} />
         {/* 巢狀路由練習需要真正的網址，保留成獨立頁面（從 React 筆記連過來） */}
         <Route path="/articles" element={<ArticleLayout />}>
           <Route path=":id" element={<ArticleDetail />} />

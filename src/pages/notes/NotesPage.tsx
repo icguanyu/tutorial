@@ -9,6 +9,7 @@ import jsx from "react-syntax-highlighter/dist/esm/languages/prism/jsx";
 import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
 import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
 import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
+import sql from "react-syntax-highlighter/dist/esm/languages/prism/sql";
 import type { CodeFile, Lesson, NotesConfig } from "./types";
 import "./notes.scss";
 
@@ -18,6 +19,7 @@ SyntaxHighlighter.registerLanguage("jsx", jsx);
 SyntaxHighlighter.registerLanguage("tsx", tsx);
 SyntaxHighlighter.registerLanguage("javascript", javascript);
 SyntaxHighlighter.registerLanguage("typescript", typescript);
+SyntaxHighlighter.registerLanguage("sql", sql);
 
 const EXT_LANGUAGE: Record<string, string> = {
   go: "go",
@@ -26,6 +28,7 @@ const EXT_LANGUAGE: Record<string, string> = {
   tsx: "tsx",
   js: "javascript",
   ts: "typescript",
+  sql: "sql",
 };
 
 function languageOf(fileName: string, fallback: string) {
